@@ -371,7 +371,7 @@
     });
     return m;
   };
-  const tile = () => L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { attribution: "Esri" });
+  const tile = () => L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "&copy; OpenStreetMap contributors" });
 
   // ---------------- main render ----------------
   function renderExtras() {
@@ -429,8 +429,9 @@
   function drawRoute(list) {
     if (!$("route-map").offsetParent) return; // overview hidden
     if (!routeMap) {
-      routeMap = L.map("route-map", { zoomControl: false, attributionControl: false, dragging: true });
+      routeMap = L.map("route-map", { zoomControl: false, attributionControl: true, dragging: true });
       tile().addTo(routeMap);
+      routeMap.attributionControl.setPrefix(false);
       routeLayer = L.layerGroup().addTo(routeMap);
     }
     routeMap.invalidateSize();
@@ -839,6 +840,7 @@
   function setupGeoLayers() {
     geoMap.eachLayer((l) => { if (l instanceof L.TileLayer) geoMap.removeLayer(l); }); // drop app.js default tiles
     geoZones = L.layerGroup().addTo(geoMap);
+    if (geoCircle) geoCircle.setStyle({ color: "#2563eb", fillColor: "#3b82f6" });
     setGeoBase(geoBaseKey);
     drawSavedZones();
   }
@@ -854,6 +856,20 @@
 
   $("geo-layers").addEventListener("click", (e) => { const b = e.target.closest(".layer-btn"); if (b) setGeoBase(b.dataset.key); });
   $("geo-show-zones").addEventListener("change", drawSavedZones);
+
+
+  // ---------------- OpenStreetMap everywhere ----------------
+  const _initMaps = initMaps;
+  initMaps = function () {
+    const first = !mainMap;
+    _initMaps();
+    if (first && mainMap) {
+      mainMap.eachLayer((l) => { if (l instanceof L.TileLayer) mainMap.removeLayer(l); }); // drop app.js Esri tiles
+      tile().addTo(mainMap);
+      mainMap.attributionControl.setPrefix(false);
+      if (routePolyline) routePolyline.setStyle({ color: "#2563eb", weight: 4, opacity: 0.9 }); // readable on light map
+    }
+  };
 
   $("global-search").addEventListener("keydown", (e) => {
     if (e.key !== "Enter") return;

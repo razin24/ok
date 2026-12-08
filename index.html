@@ -512,5 +512,82 @@
 })();
 
 </script>
+  <script>
+(function () {
+  const SB_URL = "https://kmpmwsqljcnbuuttuide.supabase.co";
+  const SB_KEY = "sb_publishable_0-6LGSWXEdOckKggatevKg_nBrBsEs3";
+
+  function injectDeleteButton() {
+    if (document.getElementById("orbit-purge-device-btn")) return;
+
+    // Locate Now বা Full Details বাটনের কন্টেইনার খুঁজে বের করা
+    const buttons = Array.from(document.querySelectorAll("button, a"));
+    const anchorBtn = buttons.find(
+      (el) => /locate now|full details|ping location/i.test(el.textContent || "")
+    );
+    if (!anchorBtn || !anchorBtn.parentElement) return;
+
+    const delBtn = document.createElement("button");
+    delBtn.id = "orbit-purge-device-btn";
+    delBtn.type = "button";
+    delBtn.innerHTML = '<i class="fa-solid fa-trash-can"></i> Delete Device';
+    delBtn.style.cssText =
+      "margin-top:8px;width:100%;padding:8px 12px;border-radius:10px;background:rgba(244,63,94,0.14);border:1px solid rgba(244,63,94,0.45);color:#fb7185;font-size:12px;font-weight:600;cursor:pointer;";
+
+    delBtn.onclick = async function () {
+      // ড্রপডাউন বা কার্ড থেকে বর্তমান device_id নেওয়া
+      const selectEl = document.querySelector("header select, select");
+      let targetId = selectEl && selectEl.value !== "ALL" ? selectEl.value : null;
+
+      if (!targetId) {
+        const idTextEl = Array.from(document.querySelectorAll("p, span, div")).find((el) =>
+          /^ID:\s*[A-Za-z0-9_-]+$/.test((el.textContent || "").trim())
+        );
+        if (idTextEl) {
+          targetId = idTextEl.textContent.replace(/^ID:\s*/i, "").trim();
+        }
+      }
+
+      if (!targetId || targetId === "--") {
+        alert("প্রথমে উপরের ড্রপডাউন থেকে যে ডিভাইসটি মুছতে চান সেটি সিলেক্ট করুন।");
+        return;
+      }
+
+      if (!confirm(`আপনি কি নিশ্চিতভাবে "${targetId}" ডিভাইস এবং এর সব লোকেশন হিস্ট্রি স্থায়ীভাবে মুছে ফেলতে চান?`)) {
+        return;
+      }
+
+      delBtn.disabled = true;
+      delBtn.textContent = "Deleting...";
+
+      try {
+        const client = window.supabase.createClient(SB_URL, SB_KEY, {
+          auth: { persistSession: true, storage: window.sessionStorage }
+        });
+
+        await Promise.all([
+          client.from("device_locations").delete().eq("device_id", targetId),
+          client.from("device_controls").delete().eq("device_id", targetId),
+          client.from("geofences").delete().eq("device_id", targetId),
+          client.from("geofence_alerts").delete().eq("device_id", targetId)
+        ]);
+
+        alert(`ডিভাইস "${targetId}" সফলভাবে মুছে ফেলা হয়েছে।`);
+        location.reload();
+      } catch (err) {
+        alert("ডিলিট করতে সমস্যা হয়েছে: " + (err.message || err));
+        delBtn.disabled = false;
+        delBtn.innerHTML = '<i class="fa-solid fa-trash-can"></i> Delete Device';
+      }
+    };
+
+    anchorBtn.parentElement.appendChild(delBtn);
+  }
+
+  window.addEventListener("load", () => setTimeout(injectDeleteButton, 800));
+  const observer = new MutationObserver(injectDeleteButton);
+  observer.observe(document.body, { childList: true, subtree: true });
+})();
+</script>
 </body>
 </html>

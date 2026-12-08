@@ -170,6 +170,7 @@
               <button type="button" id="ctrl-ping-btn" onclick="triggerForcePing()" class="btn-ghost"><i class="fa-solid fa-satellite-dish mr-1"></i>Locate Now</button>
               <a id="open-google-maps-btn" href="https://www.google.com/maps" target="_blank" rel="noopener" class="btn-outline !p-2 !text-xs">Full Details <i class="fa-solid fa-arrow-right ml-1"></i></a>
             </div>
+            <button type="button" class="btn-danger del-btn" onclick="deleteSelectedDevice()"><i class="fa-solid fa-trash-can mr-2"></i>Delete Selected Device</button>
           </div>
         </div>
 
@@ -212,6 +213,16 @@
           <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
             <h3 class="card-title">Click the map to pick a zone centre</h3>
             <span id="geo-selected-coords" class="text-xs font-mono text-cyan-400">Lat: 23.8103, Lng: 90.4125</span></div>
+          <form id="geo-search-form" class="geo-search" autocomplete="off">
+            <div class="geo-search-box">
+              <i class="fa-solid fa-magnifying-glass text-slate-400"></i>
+              <input id="geo-search-input" type="text" placeholder="Search a place or address, or paste lat, lng (e.g. 23.8103, 90.4125)" aria-label="Search location" />
+              <button type="button" id="geo-search-clear" class="geo-clear hidden" aria-label="Clear">&times;</button>
+            </div>
+            <button type="submit" id="geo-search-btn" class="btn-primary geo-search-go"><i class="fa-solid fa-location-crosshairs mr-1.5"></i>Search</button>
+          </form>
+          <p id="geo-search-status" class="geo-status hidden"></p>
+          <div id="geo-search-results" class="geo-results hidden"></div>
           <div id="geofence-map" class="flex-1 min-h-[300px] rounded-xl overflow-hidden border border-cyan-500/30 z-10"></div>
         </div>
         <div class="lg:col-span-4 hud-card p-4 flex flex-col gap-4">
@@ -265,7 +276,13 @@
       <section id="tab-settings" class="tab-panel hidden page-pad">
         <div class="hud-card p-4 max-w-2xl"><h3 class="page-title mb-3"><i class="fa-solid fa-gear text-cyan-400 mr-2"></i>Settings</h3>
           <div id="settings-list" class="divide-y divide-slate-800 text-sm"></div>
-          <button onclick="fetchAllData()" class="btn-ghost !w-auto px-4 mt-4"><i class="fa-solid fa-rotate mr-2"></i>Refresh data now</button></div>
+          <button onclick="fetchAllData()" class="btn-ghost !w-auto px-4 mt-4"><i class="fa-solid fa-rotate mr-2"></i>Refresh data now</button>
+          <div class="danger-zone">
+            <h4 class="text-sm font-semibold text-rose-400 mb-1"><i class="fa-solid fa-triangle-exclamation mr-2"></i>Danger zone</h4>
+            <p class="text-xs text-slate-400 mb-2">Selected device: <span class="del-target font-mono text-cyan-300">--</span></p>
+            <p class="text-xs text-slate-500 mb-3">Permanently removes the device's locations, controls, geofences and alerts.</p>
+            <button type="button" class="btn-danger del-btn" onclick="deleteSelectedDevice()"><i class="fa-solid fa-trash-can mr-2"></i>Delete Selected Device</button>
+          </div></div>
       </section>
 
       <!-- ============ PROFILE ============ -->
@@ -284,6 +301,26 @@
     </footer>
   </div>
 </div>
+
+<div id="del-modal" class="modal" role="dialog" aria-modal="true" aria-labelledby="del-title">
+  <div class="hud-card modal-card">
+    <h3 id="del-title" class="text-base font-bold text-rose-400 mb-2"><i class="fa-solid fa-triangle-exclamation mr-2"></i>Delete this device?</h3>
+    <p id="del-text" class="text-sm text-slate-200 mb-2"></p>
+    <ul class="text-xs text-slate-400 list-disc pl-5 mb-3 space-y-0.5">
+      <li>Location history (<span class="font-mono">device_locations</span>)</li>
+      <li>Remote controls (<span class="font-mono">device_controls</span>)</li>
+      <li>Geofence zones (<span class="font-mono">geofences</span>)</li>
+      <li>Geofence alerts (<span class="font-mono">geofence_alerts</span>)</li>
+    </ul>
+    <p class="text-xs text-rose-300 mb-3">This cannot be undone.</p>
+    <p id="del-error" class="text-xs text-rose-300 bg-rose-500/10 border border-rose-500/30 rounded-lg px-3 py-2 mb-3 hidden"></p>
+    <div class="grid grid-cols-2 gap-2">
+      <button type="button" id="del-cancel" class="btn-ghost" onclick="closeDeleteModal()">Cancel</button>
+      <button type="button" id="del-confirm" class="btn-danger" onclick="confirmDeleteDevice()">Delete permanently</button>
+    </div>
+  </div>
+</div>
+<div id="toast" class="toast"></div>
 
 <script>
   (function () { // mobile drawer
@@ -329,6 +366,7 @@
 
   // ---------------- main render ----------------
   function renderExtras() {
+    updateDelLabels();
     if (!allRecords.length) return;
     const latest = latestPerDevice();
     const total = latest.size;
@@ -501,6 +539,191 @@
   document.addEventListener("fullscreenchange", () => setTimeout(() => mainMap && mainMap.invalidateSize(), 200));
   window.addEventListener("resize", () => { if (mainMap) mainMap.invalidateSize(); if (routeMap) routeMap.invalidateSize(); });
 
+
+  // ---------------- delete selected device ----------------
+  const DEL_TABLES = ["device_locations", "device_controls", "geofences", "geofence_alerts"];
+  let delId = null;
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const nameOf = (id) => { const r = allRecords.find((x) => x.device_id === id); return (r && r.device_name) || id; };
+
+  function toast(msg, isErr) {
+    const t = $("toast");
+    t.innerText = msg;
+    t.className = "toast show" + (isErr ? " err" : "");
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => (t.className = "toast"), 4500);
+  }
+
+  function updateDelLabels() {
+    const id = $("device-selector").value, none = id === "ALL";
+    document.querySelectorAll(".del-target").forEach((e) => (e.innerText = none ? "None (choose a device in the top bar)" : `${nameOf(id)} (${id})`));
+    document.querySelectorAll(".del-btn").forEach((b) => { b.disabled = none; b.title = none ? "Select a single device first" : ""; });
+  }
+
+  window.deleteSelectedDevice = function () {
+    const id = $("device-selector").value;
+    if (!id || id === "ALL") return toast("Select a single device in the top bar first.", true);
+    delId = id;
+    $("del-text").innerHTML = `You are about to permanently delete <b>${esc(nameOf(id))}</b> <span class="font-mono text-cyan-300">(${esc(id)})</span> and all of its data:`;
+    $("del-error").classList.add("hidden");
+    $("del-confirm").disabled = false;
+    $("del-confirm").innerText = "Delete permanently";
+    $("del-modal").classList.add("open");
+    $("del-cancel").focus();
+  };
+  window.closeDeleteModal = function () { $("del-modal").classList.remove("open"); delId = null; };
+  $("del-modal").addEventListener("click", (e) => { if (e.target.id === "del-modal") closeDeleteModal(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && $("del-modal").classList.contains("open")) closeDeleteModal(); });
+
+  window.confirmDeleteDevice = async function () {
+    const id = delId;
+    if (!id) return;
+    const btn = $("del-confirm"), err = $("del-error");
+    btn.disabled = true; btn.innerText = "Deleting...";
+    err.classList.add("hidden");
+
+    const results = await Promise.all(DEL_TABLES.map(async (t) => {
+      const { error, count } = await supabaseClient.from(t).delete({ count: "exact" }).eq("device_id", id);
+      return { t, error, count: count || 0 };
+    }));
+
+    const failed = results.filter((r) => r.error);
+    const locCount = results.find((r) => r.t === "device_locations").count;
+    const hadLocal = allRecords.some((r) => r.device_id === id);
+
+    if (failed.length || (hadLocal && locCount === 0)) {
+      err.innerText = failed.length
+        ? "Failed: " + failed.map((r) => `${r.t} (${r.error.message})`).join("; ")
+        : "Nothing was deleted. Supabase probably has no DELETE policy (RLS) for these tables.";
+      err.classList.remove("hidden");
+      btn.disabled = false; btn.innerText = "Try again";
+      if (failed.length < results.length) await afterDelete(id); // some tables were cleared
+      return;
+    }
+
+    closeDeleteModal();
+    const sum = results.reduce((s, r) => s + r.count, 0);
+    toast(`Deleted ${nameOf(id)}: ${sum} rows removed.`, false);
+    await afterDelete(id);
+  };
+
+  async function afterDelete(id) {
+    allRecords = allRecords.filter((r) => r.device_id !== id);
+    geofenceList = geofenceList.filter((g) => g.device_id !== id);
+    alertList = alertList.filter((a) => a.device_id !== id);
+    if (activeDeviceId === id) activeDeviceId = null;
+    $("device-selector").value = "ALL";
+    populateDeviceDropdown(allRecords);
+    await fetchAllData(); // re-sync with the server, redraws map + metrics
+    if (!alertList.length) $("alerts-feed-list").innerHTML = '<p class="text-slate-500">No geofence alerts yet.</p>';
+    if (!selected().length) $("history-table-body").innerHTML = '<tr><td colspan="8" class="p-4 text-center text-slate-500">No location records yet.</td></tr>';
+    if (!allRecords.length) resetEmptyUI();
+    renderAlertsList();
+    updateDelLabels();
+  }
+
+  function resetEmptyUI() {
+    ["stat-total-devices", "stat-online-devices", "stat-offline-devices"].forEach((i) => ($(i).innerText = "0"));
+    ["stat-online-pct", "stat-offline-pct", "stat-gps", "stat-last-update", "stat-last-time", "detail-accuracy", "detail-coords",
+     "dt-android", "dt-model", "dt-network", "dt-perm", "dt-sync", "detail-movement-badge"].forEach((i) => ($(i).innerText = "--"));
+    $("stat-speed").innerText = "0.0 km/h"; $("detail-speed").innerText = "0.0 km/h";
+    $("stat-battery").innerText = "--%"; $("stat-battery-bar").style.width = "0%";
+    $("detail-device-name").innerText = "No device"; $("detail-device-id").innerText = "ID: --";
+    $("detail-status-badge").innerText = "Standby";
+    $("detail-status-badge").className = "rounded-full bg-slate-800 px-2 py-0.5 text-[10px] text-slate-400";
+    $("recent-activity-list").innerHTML = '<p class="text-slate-500 text-xs">No activity yet.</p>';
+    $("peak-label").innerText = "Peak: --";
+    detectedStops = []; renderStopsPanels([]);
+    if (analyticsChart) { analyticsChart.data.datasets[0].data = new Array(analyticsChart.data.labels.length).fill(0); analyticsChart.update(); }
+    if (routeLayer) routeLayer.clearLayers();
+    if (routePolyline) routePolyline.setLatLngs([]);
+    drawReports([]); drawSync(new Map());
+  }
+
+
+  // ---------------- geofence location search (Nominatim / lat,lng) ----------------
+  const geoStatus = (msg, isErr) => {
+    const s = $("geo-search-status");
+    s.innerText = msg || "";
+    s.classList.toggle("hidden", !msg);
+    s.classList.toggle("err", !!isErr);
+  };
+
+  function applyGeoLocation(lat, lng, label) {
+    if (!geoMap) initGeofenceMap();                       // from app.js
+    selectedGeoCoords = [Number(lat.toFixed(5)), Number(lng.toFixed(5))];
+    geoMap.invalidateSize();
+    geoMarker.setLatLng(selectedGeoCoords);
+    geoCircle.setLatLng(selectedGeoCoords);
+    geoCircle.setRadius(Number($("geo-radius").value));
+    geoMap.setView(selectedGeoCoords, 16);
+    $("geo-selected-coords").innerText = `Lat: ${selectedGeoCoords[0]}, Lng: ${selectedGeoCoords[1]}`;
+    if (label && !$("geo-name").value.trim()) $("geo-name").value = label.split(",")[0].trim().slice(0, 40);
+  }
+
+  function parseLatLng(q) {
+    const m = q.match(/^\s*\(?\s*(-?\d{1,3}(?:\.\d+)?)\s*[,;\s]\s*(-?\d{1,3}(?:\.\d+)?)\s*\)?\s*$/);
+    if (!m) return null;
+    const lat = parseFloat(m[1]), lng = parseFloat(m[2]);
+    return Math.abs(lat) <= 90 && Math.abs(lng) <= 180 ? { lat, lng } : "invalid";
+  }
+
+  function showAlternatives(list) {
+    const box = $("geo-search-results");
+    if (list.length < 2) { box.classList.add("hidden"); box.innerHTML = ""; return; }
+    box.innerHTML = '<p class="text-[10px] uppercase tracking-wide text-slate-500 px-2 pt-1">Other matches</p>' +
+      list.slice(1).map((r, i) => `<button type="button" class="geo-result" data-i="${i + 1}"><i class="fa-solid fa-location-dot"></i><span>${esc(r.display_name)}</span></button>`).join("");
+    box.classList.remove("hidden");
+    box._data = list;
+  }
+
+  $("geo-search-results").addEventListener("click", (e) => {
+    const b = e.target.closest(".geo-result");
+    if (!b) return;
+    const r = $("geo-search-results")._data[Number(b.dataset.i)];
+    applyGeoLocation(parseFloat(r.lat), parseFloat(r.lon), r.display_name);
+    geoStatus("Selected: " + r.display_name);
+  });
+
+  $("geo-search-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const q = $("geo-search-input").value.trim();
+    $("geo-search-results").classList.add("hidden");
+    if (!q) return geoStatus("Type a place name or paste coordinates.", true);
+
+    // 1) direct coordinates
+    const ll = parseLatLng(q);
+    if (ll === "invalid") return geoStatus("Coordinates out of range (lat -90..90, lng -180..180).", true);
+    if (ll) {
+      applyGeoLocation(ll.lat, ll.lng);
+      return geoStatus(`Moved to ${ll.lat}, ${ll.lng}`);
+    }
+
+    // 2) place / address via Nominatim
+    const btn = $("geo-search-btn");
+    btn.disabled = true; geoStatus("Searching...");
+    try {
+      const res = await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=5&accept-language=en&q=" + encodeURIComponent(q));
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      const data = await res.json();
+      if (!data.length) { geoStatus("No results found. Try a more specific name or paste lat, lng.", true); return; }
+      applyGeoLocation(parseFloat(data[0].lat), parseFloat(data[0].lon), data[0].display_name);
+      geoStatus("Found: " + data[0].display_name);
+      showAlternatives(data);
+    } catch (err) {
+      geoStatus("Search failed (" + err.message + "). Check your connection and try again.", true);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  $("geo-search-input").addEventListener("input", (e) => $("geo-search-clear").classList.toggle("hidden", !e.target.value));
+  $("geo-search-clear").addEventListener("click", () => {
+    $("geo-search-input").value = ""; $("geo-search-clear").classList.add("hidden");
+    $("geo-search-results").classList.add("hidden"); geoStatus("");
+    $("geo-search-input").focus();
+  });
+
   $("global-search").addEventListener("keydown", (e) => {
     if (e.key !== "Enter") return;
     const q = e.target.value.trim().toLowerCase();
@@ -511,211 +734,6 @@
   });
 })();
 
-</script>
-  <script>
-(function () {
-  const SB_URL = "https://kmpmwsqljcnbuuttuide.supabase.co";
-  const SB_KEY = "sb_publishable_0-6LGSWXEdOckKggatevKg_nBrBsEs3";
-
-  function injectDeleteButton() {
-    if (document.getElementById("orbit-purge-device-btn")) return;
-
-    // Locate Now বা Full Details বাটনের কন্টেইনার খুঁজে বের করা
-    const buttons = Array.from(document.querySelectorAll("button, a"));
-    const anchorBtn = buttons.find(
-      (el) => /locate now|full details|ping location/i.test(el.textContent || "")
-    );
-    if (!anchorBtn || !anchorBtn.parentElement) return;
-
-    const delBtn = document.createElement("button");
-    delBtn.id = "orbit-purge-device-btn";
-    delBtn.type = "button";
-    delBtn.innerHTML = '<i class="fa-solid fa-trash-can"></i> Delete Device';
-    delBtn.style.cssText =
-      "margin-top:8px;width:100%;padding:8px 12px;border-radius:10px;background:rgba(244,63,94,0.14);border:1px solid rgba(244,63,94,0.45);color:#fb7185;font-size:12px;font-weight:600;cursor:pointer;";
-
-    delBtn.onclick = async function () {
-      // ড্রপডাউন বা কার্ড থেকে বর্তমান device_id নেওয়া
-      const selectEl = document.querySelector("header select, select");
-      let targetId = selectEl && selectEl.value !== "ALL" ? selectEl.value : null;
-
-      if (!targetId) {
-        const idTextEl = Array.from(document.querySelectorAll("p, span, div")).find((el) =>
-          /^ID:\s*[A-Za-z0-9_-]+$/.test((el.textContent || "").trim())
-        );
-        if (idTextEl) {
-          targetId = idTextEl.textContent.replace(/^ID:\s*/i, "").trim();
-        }
-      }
-
-      if (!targetId || targetId === "--") {
-        alert("প্রথমে উপরের ড্রপডাউন থেকে যে ডিভাইসটি মুছতে চান সেটি সিলেক্ট করুন।");
-        return;
-      }
-
-      if (!confirm(`আপনি কি নিশ্চিতভাবে "${targetId}" ডিভাইস এবং এর সব লোকেশন হিস্ট্রি স্থায়ীভাবে মুছে ফেলতে চান?`)) {
-        return;
-      }
-
-      delBtn.disabled = true;
-      delBtn.textContent = "Deleting...";
-
-      try {
-        const client = window.supabase.createClient(SB_URL, SB_KEY, {
-          auth: { persistSession: true, storage: window.sessionStorage }
-        });
-
-        await Promise.all([
-          client.from("device_locations").delete().eq("device_id", targetId),
-          client.from("device_controls").delete().eq("device_id", targetId),
-          client.from("geofences").delete().eq("device_id", targetId),
-          client.from("geofence_alerts").delete().eq("device_id", targetId)
-        ]);
-
-        alert(`ডিভাইস "${targetId}" সফলভাবে মুছে ফেলা হয়েছে।`);
-        location.reload();
-      } catch (err) {
-        alert("ডিলিট করতে সমস্যা হয়েছে: " + (err.message || err));
-        delBtn.disabled = false;
-        delBtn.innerHTML = '<i class="fa-solid fa-trash-can"></i> Delete Device';
-      }
-    };
-
-    anchorBtn.parentElement.appendChild(delBtn);
-  }
-
-  window.addEventListener("load", () => setTimeout(injectDeleteButton, 800));
-  const observer = new MutationObserver(injectDeleteButton);
-  observer.observe(document.body, { childList: true, subtree: true });
-})();
-</script>
-  <script>
-(function () {
-  function injectGeofenceSearch() {
-    if (document.getElementById("orbit-geo-search-box")) return;
-
-    const geoMapEl = document.getElementById("geofence-map");
-    if (!geoMapEl || !geoMapEl.parentElement) return;
-
-    const searchWrapper = document.createElement("div");
-    searchWrapper.id = "orbit-geo-search-box";
-    searchWrapper.style.cssText =
-      "display:flex;gap:8px;margin-bottom:10px;align-items:center;flex-wrap:wrap;";
-
-    searchWrapper.innerHTML = `
-      <input type="text" id="orbit-geo-search-input"
-        placeholder="Search place or paste Lat, Lng (e.g. Barishal or 22.7010, 90.3535)..."
-        style="flex:1;min-width:200px;background:#081224;border:1px solid rgba(34,211,238,0.35);border-radius:10px;padding:8px 12px;font-size:12px;color:#e2e8f0;outline:none;" />
-      <button type="button" id="orbit-geo-search-btn"
-        style="background:linear-gradient(90deg,#06b6d4,#2563eb);color:#040811;font-weight:700;font-size:12px;padding:8px 14px;border-radius:10px;border:none;cursor:pointer;">
-        Search Location
-      </button>
-      <span id="orbit-geo-search-status" style="font-size:11px;color:#38bdf8;width:100%;display:none;"></span>
-    `;
-
-    geoMapEl.parentElement.insertBefore(searchWrapper, geoMapEl);
-
-    const inputEl = document.getElementById("orbit-geo-search-input");
-    const btnEl = document.getElementById("orbit-geo-search-btn");
-    const statusEl = document.getElementById("orbit-geo-search-status");
-
-    function applyCoordinatesToMap(lat, lng, label) {
-      // Leaflet ম্যাপ ইনস্ট্যান্স খুঁজে বের করে পজিশন আপডেট করা
-      const leafletContainer = geoMapEl;
-      let mapInstance = null;
-
-      for (const key in window) {
-        try {
-          const val = window[key];
-          if (val && typeof val.setView === "function" && typeof val.getContainer === "function") {
-            if (val.getContainer() === leafletContainer) {
-              mapInstance = val;
-              break;
-            }
-          }
-        } catch (e) {}
-      }
-
-      const fixedLat = Number(lat.toFixed(5));
-      const fixedLng = Number(lng.toFixed(5));
-
-      if (mapInstance) {
-        mapInstance.setView([fixedLat, fixedLng], 16);
-        // ম্যাপে ক্লিক ইভেন্ট ট্রিগার করা যাতে существующий মার্কার ও সার্কেল আপডেট হয়
-        mapInstance.fire("click", {
-          latlng: L.latLng(fixedLat, fixedLng)
-        });
-      }
-
-      const coordDisplay = document.getElementById("geo-selected-coords");
-      if (coordDisplay) {
-        coordDisplay.textContent = `Lat: ${fixedLat}, Lng: ${fixedLng}`;
-      }
-
-      statusEl.style.display = "block";
-      statusEl.style.color = "#34d399";
-      statusEl.textContent = `Selected: ${label} (${fixedLat}, ${fixedLng})`;
-    }
-
-    async function handleSearch() {
-      const query = inputEl.value.trim();
-      if (!query) return;
-
-      statusEl.style.display = "block";
-      statusEl.style.color = "#38bdf8";
-      statusEl.textContent = "Searching location...";
-      btnEl.disabled = true;
-
-      try {
-        // সরাসরি Lat, Lng ইনপুট দিলে চেক করা
-        const coordMatch = query.match(/^(-?\d+(\.\d+)?)\s*,\s*(-?\d+(\.\d+)?)$/);
-        if (coordMatch) {
-          const lat = parseFloat(coordMatch[1]);
-          const lng = parseFloat(coordMatch[3]);
-          applyCoordinatesToMap(lat, lng, "Custom Coordinates");
-          return;
-        }
-
-        // জায়গার নাম লিখে সার্চ করলে OpenStreetMap Nominatim API ব্যবহার করা
-        const res = await fetch(
-          `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(query)}`,
-          { headers: { "Accept-Language": "en" } }
-        );
-        const results = await res.json();
-
-        if (!results || results.length === 0) {
-          statusEl.style.color = "#fb7185";
-          statusEl.textContent = "Location not found. Try a more specific area name.";
-          return;
-        }
-
-        const place = results[0];
-        applyCoordinatesToMap(
-          parseFloat(place.lat),
-          parseFloat(place.lon),
-          place.display_name.split(",").slice(0, 3).join(",")
-        );
-      } catch (err) {
-        statusEl.style.color = "#fb7185";
-        statusEl.textContent = "Search failed: " + (err.message || "Network error");
-      } finally {
-        btnEl.disabled = false;
-      }
-    }
-
-    btnEl.addEventListener("click", handleSearch);
-    inputEl.addEventListener("keydown", function (e) {
-      if (e.key === "Enter") {
-        e.preventDefault();
-        handleSearch();
-      }
-    });
-  }
-
-  window.addEventListener("load", () => setTimeout(injectGeofenceSearch, 700));
-  const observer = new MutationObserver(injectGeofenceSearch);
-  observer.observe(document.body, { childList: true, subtree: true });
-})();
 </script>
 </body>
 </html>

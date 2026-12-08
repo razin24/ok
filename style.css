@@ -189,3 +189,14 @@ body { font-family:'Inter',system-ui,sans-serif; min-height:100vh; overflow-x:hi
 .geo-result:hover { background:rgba(34,211,238,.1); color:#fff; }
 .geo-results .hidden, .geo-status.hidden, .geo-results.hidden { display:none; }
 @media (max-width:480px) { .geo-search-go span { display:none; } .geo-search-go { padding:0 12px; } }
+
+
+/* ================= Geofence map type switcher + zone labels ================= */
+.map-layers { position:absolute; top:10px; right:10px; z-index:1000; display:flex; flex-wrap:wrap; justify-content:flex-end; gap:5px; max-width:calc(100% - 64px); }
+.layer-btn, .layer-toggle { display:inline-flex; align-items:center; gap:6px; padding:6px 10px; font-size:11px; font-weight:600; color:#cbd5e1; background:rgba(8,18,36,.92); border:1px solid var(--line); border-radius:9px; backdrop-filter:blur(4px); transition:.2s; cursor:pointer; }
+.layer-btn:hover { color:#fff; border-color:var(--cyan); }
+.layer-btn.active { color:#04101c; background:var(--cyan); border-color:var(--cyan); box-shadow:0 0 12px rgba(34,211,238,.45); }
+.layer-toggle { color:#fbbf24; border-color:rgba(245,158,11,.45); }
+@media (max-width:520px) { .layer-btn span { display:none; } .layer-btn { padding:7px 9px; } }
+.zone-label { background:rgba(6,13,25,.92); color:#fbbf24; border:1px solid #f59e0b; border-radius:6px; font-size:11px; font-weight:600; padding:2px 7px; box-shadow:none; }
+.zone-label::before { display:none; }

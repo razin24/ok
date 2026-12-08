@@ -1,129 +1,153 @@
-/* ORBIT INTELLIGENCE // TACTICAL SPY HUD STYLING */
+/* ORBIT Intelligence | Location Intelligence CRM */
+:root {
+  --bg: #030712; --panel: #0a1426; --line: rgba(34, 211, 238, .22);
+  --cyan: #22d3ee; --blue: #3b82f6;
+}
+html, body { height: 100%; }
+body { font-family: 'Inter', system-ui, sans-serif; }
+.font-mono { font-family: 'JetBrains Mono', monospace; }
 
-body {
-  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+.orbit-bg {
+  background-color: var(--bg);
+  background-image: radial-gradient(circle at 20% 0%, rgba(37, 99, 235, .18), transparent 55%),
+                    radial-gradient(circle at 100% 100%, rgba(6, 182, 212, .10), transparent 50%);
+  background-attachment: fixed;
 }
 
-.font-mono {
-  font-family: 'JetBrains Mono', monospace !important;
-}
-
-.tactical-bg {
-  background-color: #040811;
-  background-image:
-    radial-gradient(circle at 50% 0%, rgba(6, 182, 212, 0.08), transparent 60%),
-    linear-gradient(rgba(34, 211, 238, 0.03) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(34, 211, 238, 0.03) 1px, transparent 1px);
-  background-size: 100% 100%, 28px 28px, 28px 28px;
-}
-
+/* ---------- Cards ---------- */
 .hud-card {
-  background: linear-gradient(155deg, rgba(11, 20, 36, 0.92), rgba(6, 12, 24, 0.96));
-  border: 1px solid rgba(34, 211, 238, 0.22);
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(34, 211, 238, 0.12);
-  position: relative;
+  background: linear-gradient(155deg, rgba(12, 24, 46, .94), rgba(6, 12, 26, .97));
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, .55), inset 0 1px 0 rgba(34, 211, 238, .1);
+  transition: border-color .2s, box-shadow .2s;
 }
+.hud-card:hover { border-color: rgba(34, 211, 238, .4); }
+.card-title { font-size: 13px; font-weight: 600; color: #fff; }
+.page-title { font-size: 16px; font-weight: 600; color: #fff; }
 
+/* ---------- Layout ---------- */
+.app-shell { display: flex; min-height: 100vh; }
+.main-col { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.page-pad { padding: 16px; }
+
+.sidebar {
+  position: fixed; inset: 0 auto 0 0; width: 260px; z-index: 40;
+  transform: translateX(-100%); transition: transform .25s ease;
+  background: rgba(4, 9, 20, .98); border-right: 1px solid var(--line);
+  padding: 16px 12px; display: flex; flex-direction: column; justify-content: space-between;
+}
+.sidebar.open { transform: none; }
+
+.topbar {
+  position: sticky; top: 0; z-index: 20; height: 56px; padding: 0 14px;
+  display: flex; align-items: center; gap: 10px;
+  background: rgba(4, 9, 20, .88); backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--line);
+}
+.device-select {
+  max-width: 240px; min-width: 0; flex: 1;
+  background: #081224; border: 1px solid var(--line); color: #a5f3fc;
+  border-radius: 10px; padding: 7px 10px; font-size: 12px;
+}
+.device-select:focus { outline: none; border-color: var(--cyan); }
+
+.icon-btn {
+  width: 34px; height: 34px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center;
+  background: #081224; border: 1px solid var(--line); color: var(--cyan); transition: .2s; flex-shrink: 0;
+}
+.icon-btn:hover { background: var(--cyan); color: #04101c; }
+.avatar { width: 32px; height: 32px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+  background: rgba(34, 211, 238, .15); border: 1px solid var(--line); color: var(--cyan); }
+
+/* ---------- Sidebar nav ---------- */
+.nav-btn {
+  display: flex; align-items: center; gap: 12px; width: 100%; text-align: left;
+  padding: 10px 12px; border-radius: 10px; font-weight: 500; transition: .2s; border-left: 3px solid transparent;
+}
+.nav-btn i { width: 18px; text-align: center; }
+.nav-btn:hover { background: rgba(34, 211, 238, .08); color: #67e8f9; }
 .nav-active {
-  background: linear-gradient(90deg, rgba(6, 182, 212, 0.22), rgba(59, 130, 246, 0.06));
-  border-left: 3px solid #22D3EE;
-  color: #22D3EE !important;
-  box-shadow: inset 0 0 12px rgba(34, 211, 238, 0.1);
+  background: linear-gradient(90deg, rgba(6, 182, 212, .28), rgba(59, 130, 246, .06));
+  border-left-color: var(--cyan); color: var(--cyan) !important;
+  box-shadow: inset 0 0 14px rgba(34, 211, 238, .12);
+}
+.pill-count { font-size: 10px; padding: 1px 7px; border-radius: 999px; background: rgba(34, 211, 238, .2); color: #67e8f9; font-weight: 700; }
+
+.logo-badge {
+  width: 38px; height: 38px; border-radius: 11px; display: flex; align-items: center; justify-content: center; font-size: 18px;
+  color: var(--cyan); background: rgba(34, 211, 238, .1); border: 1px solid rgba(34, 211, 238, .5);
+  box-shadow: 0 0 16px rgba(34, 211, 238, .3);
 }
 
-/* ==================== DESKTOP ONE-SCREEN FIT (WITH BOOKMARK BAR) ==================== */
+/* ---------- Forms & buttons ---------- */
+.field-label { display: block; font-size: 11px; color: #94a3b8; margin-bottom: 6px; }
+.field-icon { position: absolute; left: 13px; top: 13px; color: #64748b; font-size: 12px; }
+.field-input {
+  width: 100%; background: #060d19; border: 1px solid #1e293b; color: #e0f2fe;
+  border-radius: 10px; padding: 10px 12px 10px 34px; font-size: 13px; transition: .2s;
+}
+.field-input:focus { outline: none; border-color: var(--cyan); box-shadow: 0 0 12px rgba(34, 211, 238, .2); }
+.btn-primary {
+  display: block; border-radius: 10px; font-size: 13px; font-weight: 600; color: #04101c;
+  background: linear-gradient(90deg, #06b6d4, #3b82f6); box-shadow: 0 0 18px rgba(6, 182, 212, .3); transition: .2s;
+}
+.btn-primary:hover { filter: brightness(1.12); transform: translateY(-1px); }
+.btn-ghost {
+  width: 100%; padding: 9px; border-radius: 10px; font-size: 12px; font-weight: 600; color: #67e8f9;
+  background: rgba(34, 211, 238, .08); border: 1px solid rgba(34, 211, 238, .45); transition: .2s;
+}
+.btn-ghost:hover { background: var(--cyan); color: #04101c; }
+
+/* ---------- Overview ---------- */
+.overview-grid { padding: 12px; display: flex; flex-direction: column; gap: 12px; }
+.kpi-row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+.kpi { padding: 12px; display: flex; align-items: center; gap: 12px; }
+.kpi > i { font-size: 22px; width: 30px; text-align: center; }
+.kpi-label { font-size: 11px; color: #cbd5e1; }
+.kpi-val { font-size: 18px; font-weight: 700; color: #fff; line-height: 1.2; }
+.kpi-blue { border-color: rgba(59, 130, 246, .45); } .kpi-blue > i { color: #60a5fa; }
+.kpi-green { border-color: rgba(16, 185, 129, .45); } .kpi-green > i { color: #34d399; }
+.kpi-red { border-color: rgba(244, 63, 94, .45); } .kpi-red > i { color: #fb7185; }
+.kpi-purple { border-color: rgba(168, 85, 247, .45); } .kpi-purple > i { color: #c084fc; }
+.kpi-teal { border-color: rgba(20, 184, 166, .45); } .kpi-teal > i { color: #2dd4bf; }
+.kpi-amber { border-color: rgba(245, 158, 11, .45); } .kpi-amber > i { color: #fbbf24; }
+
+.mid-row, .bot-row { display: grid; grid-template-columns: 1fr; gap: 12px; }
+.bot-row .hud-card { min-height: 190px; max-height: 260px; }
+#live-map { height: 100%; min-height: 250px; }
+
+/* ---------- Desktop: one-screen dashboard ---------- */
+@media (min-width: 640px) { .kpi-row { grid-template-columns: repeat(3, 1fr); } }
 @media (min-width: 1024px) {
-  header {
-    min-height: 2.5rem !important;
-    height: 2.5rem !important;
-  }
-  #tab-overview {
-    padding: 0.45rem !important;
-    gap: 0.45rem !important;
-  }
-  #tab-overview > div:nth-child(1) .hud-card {
-    padding: 0.4rem 0.6rem !important;
-  }
-  #tab-overview > div:nth-child(2) {
-    min-height: 0 !important;
-    overflow: hidden !important;
-  }
-  /* ডান পাশের Target Telemetry কার্ড কম্প্যাক্ট করা হলো যাতে নিচের রো চাপ না খায় */
-  #tab-overview > div:nth-child(2) > div:nth-child(2) {
-    padding: 0.55rem !important;
-  }
-  #tab-overview > div:nth-child(2) > div:nth-child(2) .space-y-2 {
-    gap: 0.35rem !important;
-  }
-  #tab-overview > div:nth-child(2) > div:nth-child(2) .space-y-2 > * + * {
-    margin-top: 0.35rem !important;
-  }
-  #ctrl-ping-btn,
-  #open-google-maps-btn {
-    padding-top: 0.35rem !important;
-    padding-bottom: 0.35rem !important;
-    margin-top: 0.35rem !important;
-  }
-  /* নিচের ৩টি বক্সের পূর্ণ উচ্চতা নিশ্চিত করা হলো */
-  #tab-overview > div:nth-child(3) {
-    height: 6.8rem !important;
-    min-height: 6.8rem !important;
-    max-height: 6.8rem !important;
-  }
-  #tab-overview > div:nth-child(3) .hud-card {
-    padding: 0.45rem 0.65rem !important;
-  }
+  .sidebar { transform: none; }
+  .main-col { margin-left: 260px; }
+  .app-shell { height: 100vh; overflow: hidden; }
+  .main-col { height: 100vh; overflow-y: auto; }
+  .overview-grid { height: calc(100vh - 56px); overflow: hidden; padding: 12px 14px; }
+  .kpi-row { grid-template-columns: repeat(6, 1fr); flex-shrink: 0; }
+  .kpi { padding: 10px; gap: 8px; } .kpi > i { font-size: 18px; width: 24px; } .kpi-val { font-size: 16px; }
+  .mid-row { grid-template-columns: 1fr 340px; flex: 1; min-height: 0; }
+  .bot-row { grid-template-columns: repeat(3, 1fr); height: 190px; flex-shrink: 0; }
+  .bot-row .hud-card { max-height: none; min-height: 0; }
 }
 
-/* ==================== MOBILE FULL RESPONSIVE FIX ==================== */
-@media (max-width: 1023px) {
-  body {
-    height: auto !important;
-    overflow-y: auto !important;
-  }
-  #live-map {
-    height: 270px !important;
-    min-height: 270px !important;
-  }
-}
-
-/* Glowing Radar Target Marker on Satellite Map */
+/* ---------- Map marker & popups ---------- */
 .orbit-pulse-marker {
-  width: 22px;
-  height: 22px;
-  background: rgba(6, 182, 212, 0.9);
-  border: 2px solid #FFFFFF;
-  border-radius: 50%;
-  box-shadow: 0 0 16px #22D3EE, 0 0 32px #06B6D4, inset 0 0 6px #040811;
-  animation: targetPulse 2s infinite;
+  width: 22px; height: 22px; background: rgba(6, 182, 212, .95); border: 2px solid #fff; border-radius: 50%;
+  box-shadow: 0 0 16px #22d3ee, 0 0 32px #06b6d4; animation: pulse 2s infinite;
 }
-
-@keyframes targetPulse {
-  0% { box-shadow: 0 0 0 0 rgba(34, 211, 238, 0.75); }
+@keyframes pulse {
+  0% { box-shadow: 0 0 0 0 rgba(34, 211, 238, .75); }
   70% { box-shadow: 0 0 0 16px rgba(34, 211, 238, 0); }
   100% { box-shadow: 0 0 0 0 rgba(34, 211, 238, 0); }
 }
+.leaflet-popup-content-wrapper, .leaflet-popup-tip {
+  background: #060d19 !important; color: #e2e8f0 !important; border: 1px solid var(--cyan); font-size: 12px;
+}
+.leaflet-control-zoom a { background: #081224 !important; color: var(--cyan) !important; border-color: var(--line) !important; }
 
-.leaflet-popup-content-wrapper,
-.leaflet-popup-tip {
-  background: #060D19 !important;
-  color: #E2E8F0 !important;
-  border: 1px solid #22D3EE;
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 11px;
-}
-
-::-webkit-scrollbar {
-  width: 4px;
-  height: 4px;
-}
-::-webkit-scrollbar-track {
-  background: #040811;
-}
-::-webkit-scrollbar-thumb {
-  background: #16324F;
-  border-radius: 9999px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: #22D3EE;
-}
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: #030712; }
+::-webkit-scrollbar-thumb { background: #16324f; border-radius: 999px; }
+::-webkit-scrollbar-thumb:hover { background: var(--cyan); }

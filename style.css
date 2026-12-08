@@ -153,3 +153,6 @@ body { font-family:'Inter',system-ui,sans-serif; min-height:100vh; overflow-x:hi
   .footer { flex-shrink:0; padding:8px 16px; }
 }
 @media (min-width:1024px) and (max-width:1279px) { .kpi > i { display:none; } }
+
+/* FIX: hidden tabs must stay hidden (beats #tab-overview display:flex) */
+.tab-panel.hidden { display: none !important; }

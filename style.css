@@ -14,17 +14,73 @@ body {
   color: #22D3EE !important;
 }
 
-/* ডেস্কটপ স্ক্রিনে এক স্ক্রিনে ফিট করার জন্য কম্প্যাক্ট হাইট ও প্যাডিং */
+/* ==================== DESKTOP ONE-SCREEN FIT ==================== */
 @media (min-width: 1024px) {
+  header {
+    height: 3rem !important;
+  }
   #tab-overview {
+    padding: 0.55rem !important;
+    gap: 0.55rem !important;
+  }
+  #tab-overview > div:nth-child(1) .glass-card {
+    padding: 0.45rem 0.65rem !important;
+  }
+  #tab-overview > div:nth-child(2) {
+    min-height: 0 !important;
+  }
+  #tab-overview > div:nth-child(3) {
+    height: 6.4rem !important;
+    min-height: 6.4rem !important;
+    max-height: 6.4rem !important;
+  }
+  #tab-overview > div:nth-child(3) .glass-card {
+    padding: 0.45rem 0.65rem !important;
+  }
+}
+
+/* ==================== MOBILE FULL RESPONSIVE FIX ==================== */
+@media (max-width: 1023px) {
+  body {
+    height: auto !important;
+    overflow-y: auto !important;
+  }
+  aside {
     padding: 0.65rem !important;
-    gap: 0.6rem !important;
   }
-  #tab-overview > div:first-child .glass-card {
-    padding: 0.55rem 0.75rem !important;
+  aside nav {
+    display: flex !important;
+    flex-direction: row !important;
+    overflow-x: auto !important;
+    gap: 0.35rem !important;
+    padding-bottom: 0.25rem;
   }
-  #tab-overview > div:last-child {
-    height: 7.5rem !important; /* নিচের ৩টি বক্সের উচ্চতা সামান্য কমানো হলো */
+  aside nav .nav-btn {
+    width: auto !important;
+    white-space: nowrap !important;
+    padding: 0.45rem 0.75rem !important;
+  }
+  aside > div:last-child {
+    display: none !important;
+  }
+  header {
+    height: auto !important;
+    flex-wrap: wrap !important;
+    gap: 0.5rem !important;
+    padding: 0.6rem 0.85rem !important;
+  }
+  header > div:first-child > span:first-child {
+    display: none !important; /* মোবাইলে বাড়তি ব্যাজ লুকিয়ে ডিভাইস সিলেক্টর বড় করা হলো */
+  }
+  #live-map {
+    height: 280px !important;
+    min-height: 280px !important;
+  }
+  #tab-overview > div:nth-child(3) {
+    height: auto !important;
+  }
+  #tab-overview > div:nth-child(3) .glass-card {
+    min-height: 150px !important;
   }
 }
 

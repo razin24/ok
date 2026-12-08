@@ -1,749 +1,2224 @@
-<!DOCTYPE html>
-<html lang="en" class="dark">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ORBIT Intelligence — Location Intelligence CRM</title>
+import React, { useState, useEffect, useRef, useMemo } from 'react';
+import {
+  Home, MapPin, History, Smartphone, BarChart3, Radar, Compass,
+  RefreshCw, Bell, Settings, User, Shield, ShieldCheck,
+  Wifi, WifiOff, Battery, Clock, Navigation, Crosshair,
+  Maximize2, Minimize2, Download, Search, Plus, Trash2,
+  X, ChevronDown, Lock, LogOut, Activity,
+  CheckCircle2, Globe, Radio, Menu,
+  ArrowUpRight, ArrowDownRight, Play, Pause, Database, Sliders
+} from 'lucide-react';
+import {
+  ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip,
+  CartesianGrid, AreaChart, Area, Cell
+} from 'recharts';
 
-  <!-- Tailwind CSS -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Leaflet CSS & JS (Satellite Map) -->
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <!-- Chart.js (24h Analytics) -->
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-  <!-- Supabase JS SDK v2 -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <!-- FontAwesome Icons -->
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+// ============================================================================
+// TYPES & INTERFACES
+// ============================================================================
+type NavPage =
+  | 'overview'
+  | 'live-map'
+  | 'history'
+  | 'devices'
+  | 'reports'
+  | 'geofence'
+  | 'visits'
+  | 'sync'
+  | 'notifications'
+  | 'settings'
+  | 'profile';
 
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          colors: {
-            orbitBg: '#060B14',
-            orbitSidebar: '#09111E',
-            orbitCard: '#0E1726',
-            orbitBorder: '#1E2D45',
-            orbitCyan: '#06B6D4',
-            orbitBlue: '#3B82F6',
-          }
-        }
+interface SupabaseLocationRow {
+  id: number;
+  device_id: string;
+  device_name: string | null;
+  latitude: number;
+  longitude: number;
+  accuracy_meters: number | null;
+  battery_percent: number | null;
+  recorded_at: number;
+  created_at?: string;
+}
+
+interface DeviceControlState {
+  device_id: string;
+  tracking_enabled: boolean;
+  tracking_mode: 'AUTO' | 'FAST' | 'ECO';
+  force_ping: boolean;
+  updated_at?: string;
+}
+
+interface GeofenceArea {
+  id: string;
+  name: string;
+  lat: number;
+  lng: number;
+  radius: number;
+  notifyEntry: boolean;
+  notifyExit: boolean;
+  color: string;
+}
+
+interface NotificationItem {
+  id: string;
+  type: 'AREA ENTERED' | 'AREA EXITED' | 'LOCATION UPDATED' | 'CONTROL SENT';
+  message: string;
+  areaName: string;
+  deviceName: string;
+  timestamp: string;
+  read: boolean;
+}
+
+interface ActivityEvent {
+  id: string;
+  type: string;
+  detail: string;
+  time: string;
+  color: 'emerald' | 'cyan' | 'blue' | 'purple' | 'amber';
+}
+
+// ============================================================================
+// CONSTANTS & HELPERS
+// ============================================================================
+const DEFAULT_SUPABASE_KEY = 'sb_publishable_0-6LGSWXEdOckKggatevKg_nBrBsEs3';
+const DEFAULT_MAP_CENTER: [number, number] = [23.8103, 90.4125]; // Dhaka
+
+function haversineMeters(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const R = 6371000;
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function formatRelativeTime(epochMs: number): string {
+  const diffSec = Math.max(0, Math.floor((Date.now() - epochMs) / 1000));
+  if (diffSec < 15) return 'Just now';
+  if (diffSec < 60) return `${diffSec}s ago`;
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `${diffHr}h ago`;
+  return `${Math.floor(diffHr / 24)}d ago`;
+}
+
+// ============================================================================
+// DYNAMIC SDK LOADERS (LEAFLET & SUPABASE JS V2)
+// ============================================================================
+function useExternalSdks() {
+  const [ready, setReady] = useState<boolean>(
+    typeof window !== 'undefined' && !!(window as any).L && !!(window as any).supabase
+  );
+
+  useEffect(() => {
+    if ((window as any).L && (window as any).supabase) {
+      setReady(true);
+      return;
+    }
+
+    if (!document.getElementById('leaflet-css')) {
+      const link = document.createElement('link');
+      link.id = 'leaflet-css';
+      link.rel = 'stylesheet';
+      link.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+      document.head.appendChild(link);
+    }
+
+    if (!document.getElementById('leaflet-js')) {
+      const s1 = document.createElement('script');
+      s1.id = 'leaflet-js';
+      s1.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+      s1.async = true;
+      document.body.appendChild(s1);
+    }
+
+    if (!document.getElementById('supabase-js')) {
+      const s2 = document.createElement('script');
+      s2.id = 'supabase-js';
+      s2.src = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
+      s2.async = true;
+      document.body.appendChild(s2);
+    }
+
+    const poll = setInterval(() => {
+      if ((window as any).L && (window as any).supabase) {
+        setReady(true);
+        clearInterval(poll);
+      }
+    }, 150);
+
+    return () => clearInterval(poll);
+  }, []);
+
+  return ready;
+}
+
+// ============================================================================
+// INTERACTIVE SATELLITE / OSM MAP COMPONENT
+// ============================================================================
+interface SatelliteMapProps {
+  center: [number, number];
+  zoom?: number;
+  hasDeviceData: boolean;
+  route?: [number, number][];
+  accuracy?: number;
+  geofences?: GeofenceArea[];
+  heightClass?: string;
+  interactive?: boolean;
+  showControls?: boolean;
+  deviceLabel?: string;
+  lastUpdate?: string;
+  onMapClick?: (lat: number, lng: number) => void;
+}
+
+const SatelliteMap: React.FC<SatelliteMapProps> = ({
+  center,
+  zoom = 15,
+  hasDeviceData,
+  route = [],
+  accuracy = 10,
+  geofences = [],
+  heightClass = 'h-full',
+  interactive = true,
+  showControls = true,
+  deviceLabel = 'ORBIT Device',
+  lastUpdate = '--',
+  onMapClick,
+}) => {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const mapInstanceRef = useRef<any>(null);
+  const tileLayerRef = useRef<any>(null);
+  const overlayGroupRef = useRef<any>(null);
+
+  const [mapStyle, setMapStyle] = useState<'satellite' | 'osm'>('satellite');
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  useEffect(() => {
+    const L = (window as any).L;
+    if (!L || !containerRef.current || mapInstanceRef.current) return;
+
+    const map = L.map(containerRef.current, {
+      center,
+      zoom,
+      zoomControl: false,
+      dragging: interactive,
+      scrollWheelZoom: interactive,
+    });
+
+    const satelliteTiles = L.tileLayer(
+      'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+      { attribution: 'Esri Satellite' }
+    );
+    satelliteTiles.addTo(map);
+    tileLayerRef.current = satelliteTiles;
+
+    overlayGroupRef.current = L.layerGroup().addTo(map);
+
+    if (onMapClick) {
+      map.on('click', (e: any) => {
+        onMapClick(Number(e.latlng.lat.toFixed(5)), Number(e.latlng.lng.toFixed(5)));
+      });
+    }
+
+    mapInstanceRef.current = map;
+
+    const resizeObserver = new ResizeObserver(() => {
+      map.invalidateSize();
+    });
+    resizeObserver.observe(containerRef.current);
+
+    return () => {
+      resizeObserver.disconnect();
+      map.remove();
+      mapInstanceRef.current = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    const L = (window as any).L;
+    if (!L || !mapInstanceRef.current) return;
+    if (tileLayerRef.current) tileLayerRef.current.remove();
+
+    const url =
+      mapStyle === 'satellite'
+        ? 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'
+        : 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+
+    tileLayerRef.current = L.tileLayer(url, {
+      attribution: mapStyle === 'satellite' ? 'Esri' : 'OpenStreetMap',
+    }).addTo(mapInstanceRef.current);
+  }, [mapStyle]);
+
+  useEffect(() => {
+    const L = (window as any).L;
+    if (!L || !mapInstanceRef.current || !overlayGroupRef.current) return;
+    const group = overlayGroupRef.current;
+    group.clearLayers();
+
+    if (route.length > 1) {
+      L.polyline(route, { color: '#22D3EE', weight: 3.5, opacity: 0.9 }).addTo(group);
+      const startIcon = L.divIcon({
+        className: '',
+        html: `<div style="width:12px;height:12px;border-radius:9999px;background:#10B981;border:2px solid #fff;box-shadow:0 0 10px #10B981;"></div>`,
+        iconSize: [12, 12],
+        iconAnchor: [6, 6],
+      });
+      L.marker(route[route.length - 1], { icon: startIcon }).addTo(group);
+    }
+
+    if (hasDeviceData) {
+      L.circle(center, {
+        radius: Math.max(accuracy, 15),
+        color: '#38BDF8',
+        weight: 1.5,
+        fillColor: '#06B6D4',
+        fillOpacity: 0.18,
+      }).addTo(group);
+
+      const activePin = L.divIcon({
+        className: '',
+        html: `<div style="position:relative;width:22px;height:22px;display:flex;align-items:center;justify-content:center;">
+                 <div style="position:absolute;inset:-5px;border-radius:9999px;background:rgba(6,182,212,0.35);"></div>
+                 <div style="width:16px;height:16px;border-radius:9999px;background:linear-gradient(135deg,#22D3EE,#2563EB);border:2.5px solid #ffffff;box-shadow:0 0 16px #22D3EE;"></div>
+               </div>`,
+        iconSize: [22, 22],
+        iconAnchor: [11, 11],
+      });
+
+      const marker = L.marker(center, { icon: activePin }).addTo(group);
+      if (interactive) {
+        marker.bindPopup(
+          `<div style="background:#0B1324;color:#F8FAFC;padding:6px 8px;border-radius:8px;font-family:Inter,sans-serif;min-width:155px;">
+            <div style="font-weight:700;font-size:11px;color:#34D399;margin-bottom:3px;">Online • ${deviceLabel}</div>
+            <div style="font-size:10px;color:#CBD5E1;font-family:monospace;">Lat: ${center[0].toFixed(5)}, Lng: ${center[1].toFixed(5)}</div>
+            <div style="font-size:10px;color:#38BDF8;margin-top:2px;">Accuracy: ±${Math.round(accuracy)}m • ${lastUpdate}</div>
+          </div>`
+        );
       }
     }
-  </script>
 
-  <style>
-    body {
-      background-color: #060B14;
-      color: #F8FAFC;
-      font-family: 'Inter', system-ui, -apple-system, sans-serif;
-    }
-    .glass-card {
-      background: linear-gradient(145deg, rgba(16, 26, 44, 0.92), rgba(10, 17, 30, 0.96));
-      border: 1px solid rgba(56, 189, 248, 0.16);
-      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
-    }
-    .nav-active {
-      background: linear-gradient(90deg, rgba(6, 182, 212, 0.22), rgba(59, 130, 246, 0.08));
-      border-left: 3px solid #22D3EE;
-      color: #22D3EE;
-    }
-    .orbit-pulse-marker {
-      width: 22px;
-      height: 22px;
-      background: #06B6D4;
-      border: 3px solid #FFFFFF;
-      border-radius: 50%;
-      box-shadow: 0 0 18px #22D3EE, 0 0 36px #06B6D4;
-    }
-    .leaflet-popup-content-wrapper, .leaflet-popup-tip {
-      background: #0E1726 !important;
-      color: #F8FAFC !important;
-      border: 1px solid #22D3EE;
-    }
-  </style>
-</head>
-<body class="antialiased selection:bg-cyan-500 selection:text-slate-950">
+    geofences.forEach((gf) => {
+      L.circle([gf.lat, gf.lng], {
+        radius: gf.radius,
+        color: gf.color,
+        weight: 2,
+        fillColor: gf.color,
+        fillOpacity: 0.14,
+      })
+        .bindTooltip(`${gf.name} (${gf.radius}m)`, { direction: 'top' })
+        .addTo(group);
+    });
 
-  <!-- ==================== 1. SECURE LOGIN GATE ==================== -->
-  <div id="login-screen" class="fixed inset-0 z-50 flex items-center justify-center bg-[#050911] px-4">
-    <div class="w-full max-w-md rounded-3xl glass-card p-8 border border-cyan-500/30">
-      <div class="flex items-center gap-3 mb-6">
-        <div class="w-12 h-12 rounded-2xl bg-cyan-500/15 border border-cyan-400/40 flex items-center justify-center text-cyan-400 text-2xl">
-          <i class="fa-solid fa-satellite-dish"></i>
-        </div>
-        <div>
-          <h1 class="text-xl font-bold tracking-wide text-white">ORBIT Intelligence</h1>
-          <p class="text-xs text-cyan-400">Encrypted Location CRM • Admin Gate</p>
-        </div>
-      </div>
+    mapInstanceRef.current.setView(center, mapInstanceRef.current.getZoom());
+  }, [center, route, accuracy, geofences, hasDeviceData, deviceLabel, lastUpdate, interactive]);
 
-      <form id="login-form" class="space-y-4">
-        <div>
-          <label class="block text-xs uppercase tracking-wider text-slate-400 mb-1.5">Admin Email</label>
-          <input type="email" id="admin-email" required placeholder="razinhowlader272@gmail.com"
-            class="w-full rounded-xl bg-slate-900/90 border border-slate-700 px-4 py-3 text-sm text-white focus:border-cyan-400 focus:outline-none" />
+  return (
+    <div
+      className={`relative rounded-xl overflow-hidden border border-sky-500/20 bg-[#070D19] ${
+        isFullscreen ? 'fixed inset-3 z-50 h-auto shadow-2xl' : heightClass
+      }`}
+    >
+      <div ref={containerRef} className="w-full h-full z-10" />
+
+      {!hasDeviceData && (
+        <div className="absolute inset-0 z-20 pointer-events-none flex items-center justify-center bg-[#060B14]/45 backdrop-blur-[1px]">
+          <div className="rounded-xl bg-[#0B1324]/95 border border-cyan-500/30 px-4 py-2.5 text-center shadow-xl">
+            <div className="text-xs font-semibold text-cyan-300">Awaiting First Telemetry Ping</div>
+            <div className="text-[10px] text-slate-400 mt-0.5">
+              Start location sharing on ORBIT Mobile to plot live coordinates
+            </div>
+          </div>
         </div>
-        <div>
-          <label class="block text-xs uppercase tracking-wider text-slate-400 mb-1.5">Master Password</label>
-          <input type="password" id="admin-password" required placeholder="••••••••••••"
-            class="w-full rounded-xl bg-slate-900/90 border border-slate-700 px-4 py-3 text-sm text-white focus:border-cyan-400 focus:outline-none" />
-        </div>
-        <p id="login-error" class="text-xs text-rose-400 hidden"></p>
-        <button type="submit" id="login-btn"
-          class="w-full rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 py-3 text-sm font-semibold text-slate-950 hover:opacity-95 transition">
-          <i class="fa-solid fa-shield-halved mr-2"></i> Authenticate & Enter CRM
-        </button>
-      </form>
-      <div class="mt-6 pt-4 border-t border-slate-800 flex items-center justify-between text-[11px] text-slate-500">
-        <span><i class="fa-solid fa-lock text-emerald-400 mr-1"></i> TLS 1.3 + Supabase RLS</span>
-        <span>Auto-Lock: 5m Idle</span>
-      </div>
+      )}
+
+      {showControls && (
+        <>
+          <div className="absolute top-2.5 left-2.5 z-20 flex flex-col gap-1">
+            <button
+              onClick={() => mapInstanceRef.current?.zoomIn()}
+              className="w-7 h-7 rounded-lg bg-[#0B1324]/90 border border-sky-500/30 text-slate-200 hover:text-cyan-400 flex items-center justify-center text-xs font-bold"
+            >
+              +
+            </button>
+            <button
+              onClick={() => mapInstanceRef.current?.zoomOut()}
+              className="w-7 h-7 rounded-lg bg-[#0B1324]/90 border border-sky-500/30 text-slate-200 hover:text-cyan-400 flex items-center justify-center text-xs font-bold"
+            >
+              -
+            </button>
+            <button
+              onClick={() => mapInstanceRef.current?.setView(center, zoom)}
+              className="w-7 h-7 rounded-lg bg-[#0B1324]/90 border border-sky-500/30 text-cyan-400 hover:bg-cyan-500/20 flex items-center justify-center"
+            >
+              <Crosshair className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          <div className="absolute top-2.5 right-2.5 z-20 flex items-center gap-1.5">
+            <div className="flex rounded-lg bg-[#0B1324]/90 border border-sky-500/30 p-0.5 text-[10px]">
+              <button
+                onClick={() => setMapStyle('satellite')}
+                className={`px-2 py-0.5 rounded ${
+                  mapStyle === 'satellite' ? 'bg-cyan-500 text-slate-950 font-semibold' : 'text-slate-300'
+                }`}
+              >
+                Satellite
+              </button>
+              <button
+                onClick={() => setMapStyle('osm')}
+                className={`px-2 py-0.5 rounded ${
+                  mapStyle === 'osm' ? 'bg-cyan-500 text-slate-950 font-semibold' : 'text-slate-300'
+                }`}
+              >
+                OSM
+              </button>
+            </div>
+            <button
+              onClick={() => {
+                setIsFullscreen(!isFullscreen);
+                setTimeout(() => mapInstanceRef.current?.invalidateSize(), 150);
+              }}
+              className="w-7 h-7 rounded-lg bg-[#0B1324]/90 border border-sky-500/30 text-slate-200 hover:text-cyan-400 flex items-center justify-center"
+            >
+              {isFullscreen ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+            </button>
+          </div>
+
+          <div className="absolute bottom-2 left-2.5 z-20 rounded-md bg-[#0B1324]/90 border border-sky-500/25 px-2.5 py-1 text-[10px] font-mono text-slate-200 flex items-center gap-2">
+            <span className={`w-1.5 h-1.5 rounded-full ${hasDeviceData ? 'bg-emerald-400 animate-pulse' : 'bg-slate-500'}`} />
+            <span>{hasDeviceData ? `${center[0].toFixed(5)}, ${center[1].toFixed(5)}` : 'No GPS Fix'}</span>
+          </div>
+        </>
+      )}
     </div>
-  </div>
+  );
+};
 
-  <!-- ==================== 2. MAIN CRM DASHBOARD ==================== -->
-  <div id="dashboard-app" class="hidden min-h-screen flex flex-col lg:flex-row">
+// ============================================================================
+// MAIN APPLICATION COMPONENT
+// ============================================================================
+export default function App() {
+  const sdksReady = useExternalSdks();
 
-    <!-- LEFT SIDEBAR -->
-    <aside class="w-full lg:w-64 bg-orbitSidebar border-b lg:border-b-0 lg:border-r border-orbitBorder flex flex-col justify-between p-4 shrink-0">
-      <div>
-        <div class="flex items-center gap-3 px-2 py-3 mb-6">
-          <div class="w-10 h-10 rounded-xl bg-cyan-500/20 border border-cyan-400/40 flex items-center justify-center text-cyan-400 text-lg">
-            <i class="fa-solid fa-earth-asia"></i>
-          </div>
-          <div>
-            <h2 class="font-bold text-base leading-tight text-white">ORBIT Intelligence</h2>
-            <p class="text-[11px] text-slate-400">Location Intelligence CRM</p>
-          </div>
-        </div>
+  // Supabase Connection & Auth State
+  const [supabaseUrl, setSupabaseUrl] = useState<string>(
+    () => localStorage.getItem('orbit_supabase_url') || ''
+  );
+  const [supabaseKey, setSupabaseKey] = useState<string>(
+    () => localStorage.getItem('orbit_supabase_key') || DEFAULT_SUPABASE_KEY
+  );
+  const [supabaseClient, setSupabaseClient] = useState<any>(null);
+  const [sessionUser, setSessionUser] = useState<any>(null);
+  const [authChecking, setAuthChecking] = useState<boolean>(true);
 
-        <nav class="space-y-1.5 text-sm">
-          <a href="#" class="nav-link nav-active flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium transition">
-            <i class="fa-solid fa-house w-4"></i> Overview
-          </a>
-          <a href="#live-map" class="nav-link flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800/50 transition">
-            <i class="fa-solid fa-location-dot w-4"></i> Live Map
-          </a>
-          <a href="#recent-activity-list" class="nav-link flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800/50 transition">
-            <i class="fa-solid fa-clock-rotate-left w-4"></i> Location History
-          </a>
-          <a href="#" onclick="fetchLatestLocations()" class="nav-link flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800/50 transition">
-            <i class="fa-solid fa-rotate w-4"></i> Sync Monitor
-          </a>
-        </nav>
+  // Login Form State
+  const [loginEmail, setLoginEmail] = useState('razinhowlader272@gmail.com');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [loginError, setLoginError] = useState('');
+  const [loginLoading, setLoginLoading] = useState(false);
+
+  // Navigation & UI State
+  const [activePage, setActivePage] = useState<NavPage>('overview');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [bdDateTime, setBdDateTime] = useState('');
+
+  // Live Telemetry & Device Control State
+  const [locations, setLocations] = useState<SupabaseLocationRow[]>([]);
+  const [selectedDeviceId, setSelectedDeviceId] = useState<string>('');
+  const [deviceControl, setDeviceControl] = useState<DeviceControlState>({
+    device_id: '',
+    tracking_enabled: true,
+    tracking_mode: 'AUTO',
+    force_ping: false,
+  });
+  const [realtimeConnected, setRealtimeConnected] = useState(false);
+  const [lastSyncClock, setLastSyncClock] = useState<string>('--');
+  const [sendingControl, setSendingControl] = useState(false);
+
+  // Filters, Geofences, Notifications & Settings
+  const [analyticsRange, setAnalyticsRange] = useState<'24h' | 'weekly' | 'monthly'>('24h');
+  const [historyFilter, setHistoryFilter] = useState<'24h' | '7d' | '30d' | 'custom'>('24h');
+  const [historySearch, setHistorySearch] = useState('');
+  const [customStartDate, setCustomStartDate] = useState('');
+  const [customEndDate, setCustomEndDate] = useState('');
+  const [geofences, setGeofences] = useState<GeofenceArea[]>(() => {
+    try {
+      const saved = localStorage.getItem('orbit_geofences');
+      return saved ? JSON.parse(saved) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [activities, setActivities] = useState<ActivityEvent[]>([]);
+  const [autoLockMinutes, setAutoLockMinutes] = useState(5);
+
+  // Geofence Form Inputs
+  const [newGfName, setNewGfName] = useState('');
+  const [newGfLat, setNewGfLat] = useState('23.8103');
+  const [newGfLng, setNewGfLng] = useState('90.4125');
+  const [newGfRadius, setNewGfRadius] = useState(200);
+  const [newGfEntry, setNewGfEntry] = useState(true);
+  const [newGfExit, setNewGfExit] = useState(true);
+
+  const prevInsideGeofencesRef = useRef<Set<string>>(new Set());
+
+  const triggerToast = (msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => setToastMessage(null), 3200);
+  };
+
+  // Live Bangladesh Clock
+  useEffect(() => {
+    const tick = () => {
+      const formatted = new Date().toLocaleString('en-GB', {
+        timeZone: 'Asia/Dhaka',
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: false,
+      });
+      setBdDateTime(`${formatted} (BD Time)`);
+    };
+    tick();
+    const t = setInterval(tick, 1000);
+    return () => clearInterval(t);
+  }, []);
+
+  // Initialize Supabase Client when SDK & URL are present
+  useEffect(() => {
+    if (!sdksReady) return;
+    if (!supabaseUrl.trim().startsWith('https://')) {
+      setAuthChecking(false);
+      return;
+    }
+
+    try {
+      const client = (window as any).supabase.createClient(supabaseUrl.trim(), supabaseKey.trim(), {
+        auth: {
+          persistSession: true,
+          storage: window.sessionStorage,
+        },
+      });
+      setSupabaseClient(client);
+
+      client.auth.getSession().then(({ data }: any) => {
+        setSessionUser(data?.session?.user || null);
+        setAuthChecking(false);
+      });
+
+      const { data: authListener } = client.auth.onAuthStateChange((_event: string, session: any) => {
+        setSessionUser(session?.user || null);
+      });
+
+      return () => {
+        authListener?.subscription?.unsubscribe();
+      };
+    } catch {
+      setAuthChecking(false);
+    }
+  }, [sdksReady, supabaseUrl, supabaseKey]);
+
+  // Inactivity Auto-Lock
+  useEffect(() => {
+    if (!sessionUser || !supabaseClient) return;
+    let timer: any;
+    const reset = () => {
+      clearTimeout(timer);
+      timer = setTimeout(async () => {
+        await supabaseClient.auth.signOut();
+        setSessionUser(null);
+      }, autoLockMinutes * 60 * 1000);
+    };
+    reset();
+    const events = ['mousemove', 'keydown', 'click'];
+    events.forEach((e) => document.addEventListener(e, reset));
+    return () => {
+      clearTimeout(timer);
+      events.forEach((e) => document.removeEventListener(e, reset));
+    };
+  }, [sessionUser, supabaseClient, autoLockMinutes]);
+
+  // Persist Geofences
+  useEffect(() => {
+    localStorage.setItem('orbit_geofences', JSON.stringify(geofences));
+  }, [geofences]);
+
+  // Fetch Initial Locations & Subscribe to Supabase Realtime
+  const fetchLocations = async (client = supabaseClient) => {
+    if (!client) return;
+    const { data, error } = await client
+      .from('device_locations')
+      .select('*')
+      .order('recorded_at', { ascending: false })
+      .limit(250);
+
+    if (!error && data) {
+      setLocations(data);
+      setLastSyncClock(new Date().toLocaleTimeString('en-US', { timeZone: 'Asia/Dhaka' }));
+      if (data.length > 0 && !selectedDeviceId) {
+        setSelectedDeviceId(data[0].device_id);
+      }
+    }
+  };
+
+  useEffect(() => {
+    if (!supabaseClient || !sessionUser) return;
+
+    fetchLocations(supabaseClient);
+
+    const channel = supabaseClient
+      .channel('orbit_live_telemetry')
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'device_locations' },
+        (payload: any) => {
+          const row = payload.new as SupabaseLocationRow;
+          setLocations((prev) => [row, ...prev.slice(0, 249)]);
+          setLastSyncClock(new Date().toLocaleTimeString('en-US', { timeZone: 'Asia/Dhaka' }));
+          setActivities((prev) => [
+            {
+              id: `ACT-${Date.now()}`,
+              type: 'Location Updated',
+              detail: `${row.device_name || row.device_id} • ${row.latitude.toFixed(4)}, ${row.longitude.toFixed(4)}`,
+              time: 'Just now',
+              color: 'emerald',
+            },
+            ...prev.slice(0, 29),
+          ]);
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'device_controls' },
+        (payload: any) => {
+          const ctrl = payload.new as DeviceControlState;
+          if (ctrl && ctrl.device_id === selectedDeviceId) {
+            setDeviceControl(ctrl);
+          }
+        }
+      )
+      .subscribe((status: string) => {
+        setRealtimeConnected(status === 'SUBSCRIBED');
+      });
+
+    const interval = setInterval(() => fetchLocations(supabaseClient), 30000);
+
+    return () => {
+      clearInterval(interval);
+      supabaseClient.removeChannel(channel);
+    };
+  }, [supabaseClient, sessionUser, selectedDeviceId]);
+
+  // Load Device Control State when active device changes
+  useEffect(() => {
+    if (!supabaseClient || !sessionUser || !selectedDeviceId) return;
+    supabaseClient
+      .from('device_controls')
+      .select('*')
+      .eq('device_id', selectedDeviceId)
+      .maybeSingle()
+      .then(({ data }: any) => {
+        if (data) {
+          setDeviceControl(data);
+        } else {
+          setDeviceControl({
+            device_id: selectedDeviceId,
+            tracking_enabled: true,
+            tracking_mode: 'AUTO',
+            force_ping: false,
+          });
+        }
+      });
+  }, [supabaseClient, sessionUser, selectedDeviceId]);
+
+  // Evaluate Geofences against latest coordinate
+  const uniqueDevices = useMemo(() => {
+    const map = new Map<string, SupabaseLocationRow>();
+    locations.forEach((r) => {
+      if (!map.has(r.device_id)) map.set(r.device_id, r);
+    });
+    return Array.from(map.values());
+  }, [locations]);
+
+  const activeDeviceLocations = useMemo(() => {
+    if (!selectedDeviceId) return locations;
+    return locations.filter((r) => r.device_id === selectedDeviceId);
+  }, [locations, selectedDeviceId]);
+
+  const latestRecord = activeDeviceLocations[0] || null;
+
+  useEffect(() => {
+    if (!latestRecord || geofences.length === 0) return;
+    const currentlyInside = new Set<string>();
+
+    geofences.forEach((gf) => {
+      const dist = haversineMeters(latestRecord.latitude, latestRecord.longitude, gf.lat, gf.lng);
+      const isInside = dist <= gf.radius;
+      if (isInside) currentlyInside.add(gf.id);
+
+      const wasInside = prevInsideGeofencesRef.current.has(gf.id);
+      const devLabel = latestRecord.device_name || latestRecord.device_id;
+      const nowStr = new Date().toLocaleString('en-GB', { timeZone: 'Asia/Dhaka' });
+
+      if (isInside && !wasInside && gf.notifyEntry) {
+        setNotifications((prev) => [
+          {
+            id: `NOTIF-${Date.now()}-${gf.id}`,
+            type: 'AREA ENTERED',
+            message: `${devLabel} entered ${gf.name}.`,
+            areaName: gf.name,
+            deviceName: devLabel,
+            timestamp: nowStr,
+            read: false,
+          },
+          ...prev,
+        ]);
+        setActivities((prev) => [
+          {
+            id: `ACT-${Date.now()}-IN`,
+            type: 'Geofence Entered',
+            detail: `${devLabel} entered ${gf.name}`,
+            time: 'Just now',
+            color: 'purple',
+          },
+          ...prev,
+        ]);
+      } else if (!isInside && wasInside && gf.notifyExit) {
+        setNotifications((prev) => [
+          {
+            id: `NOTIF-${Date.now()}-${gf.id}`,
+            type: 'AREA EXITED',
+            message: `${devLabel} exited ${gf.name}.`,
+            areaName: gf.name,
+            deviceName: devLabel,
+            timestamp: nowStr,
+            read: false,
+          },
+          ...prev,
+        ]);
+        setActivities((prev) => [
+          {
+            id: `ACT-${Date.now()}-OUT`,
+            type: 'Geofence Exited',
+            detail: `${devLabel} exited ${gf.name}`,
+            time: 'Just now',
+            color: 'amber',
+          },
+          ...prev,
+        ]);
+      }
+    });
+
+    prevInsideGeofencesRef.current = currentlyInside;
+  }, [latestRecord, geofences]);
+
+  // Remote Device Controls Upsert
+  const updateRemoteControl = async (patch: Partial<DeviceControlState>, toastText: string) => {
+    const targetId = selectedDeviceId || latestRecord?.device_id;
+    if (!supabaseClient || !targetId) {
+      triggerToast('No paired device available yet.');
+      return;
+    }
+
+    setSendingControl(true);
+    const nextState: DeviceControlState = {
+      ...deviceControl,
+      ...patch,
+      device_id: targetId,
+      updated_at: new Date().toISOString(),
+    };
+    setDeviceControl(nextState);
+
+    const { error } = await supabaseClient
+      .from('device_controls')
+      .upsert(nextState, { onConflict: 'device_id' });
+
+    setSendingControl(false);
+    if (error) {
+      triggerToast(`Control error: ${error.message}`);
+    } else {
+      triggerToast(toastText);
+      setActivities((prev) => [
+        {
+          id: `ACT-${Date.now()}`,
+          type: 'Remote Command Sent',
+          detail: `${toastText} (${targetId})`,
+          time: 'Just now',
+          color: 'cyan',
+        },
+        ...prev,
+      ]);
+    }
+  };
+
+  // Dynamic Analytics Chart Data from Real Rows
+  const analyticsChartData = useMemo(() => {
+    if (activeDeviceLocations.length === 0) return [];
+    const buckets = new Map<string, number>();
+
+    activeDeviceLocations.forEach((row) => {
+      const d = new Date(Number(row.recorded_at));
+      let key = '';
+      if (analyticsRange === '24h') {
+        key = d.toLocaleTimeString('en-US', { timeZone: 'Asia/Dhaka', hour: '2-digit', hour12: true });
+      } else if (analyticsRange === 'weekly') {
+        key = d.toLocaleDateString('en-US', { timeZone: 'Asia/Dhaka', weekday: 'short' });
+      } else {
+        key = d.toLocaleDateString('en-US', { timeZone: 'Asia/Dhaka', month: 'short', day: 'numeric' });
+      }
+      buckets.set(key, (buckets.get(key) || 0) + 1);
+    });
+
+    const arr = Array.from(buckets.entries())
+      .map(([label, pings]) => ({ label, pings }))
+      .reverse()
+      .slice(-12);
+
+    const maxPings = Math.max(...arr.map((a) => a.pings), 0);
+    return arr.map((a) => ({ ...a, peak: a.pings === maxPings && maxPings > 0 }));
+  }, [activeDeviceLocations, analyticsRange]);
+
+  const peakWindow = useMemo(() => {
+    if (analyticsChartData.length === 0) return 'No telemetry yet';
+    const peak = analyticsChartData.reduce((best, cur) => (cur.pings > best.pings ? cur : best), analyticsChartData[0]);
+    return `${peak.label} (${peak.pings} pings)`;
+  }, [analyticsChartData]);
+
+  // Dynamic Visit Clustering from Real Coordinates
+  const clusteredVisits = useMemo(() => {
+    const clusters: { lat: number; lng: number; count: number; name: string }[] = [];
+    activeDeviceLocations.forEach((row) => {
+      const matchedGf = geofences.find(
+        (gf) => haversineMeters(row.latitude, row.longitude, gf.lat, gf.lng) <= gf.radius
+      );
+      const existing = clusters.find((c) => haversineMeters(row.latitude, row.longitude, c.lat, c.lng) <= 80);
+      if (existing) {
+        existing.count += 1;
+      } else {
+        clusters.push({
+          lat: row.latitude,
+          lng: row.longitude,
+          count: 1,
+          name: matchedGf ? matchedGf.name : `${row.latitude.toFixed(4)}, ${row.longitude.toFixed(4)}`,
+        });
+      }
+    });
+    return clusters.sort((a, b) => b.count - a.count).slice(0, 5);
+  }, [activeDeviceLocations, geofences]);
+
+  // Filtered History Rows
+  const filteredHistory = useMemo(() => {
+    const now = Date.now();
+    return activeDeviceLocations.filter((row) => {
+      const ts = Number(row.recorded_at);
+      if (historyFilter === '24h' && now - ts > 24 * 3600 * 1000) return false;
+      if (historyFilter === '7d' && now - ts > 7 * 24 * 3600 * 1000) return false;
+      if (historyFilter === '30d' && now - ts > 30 * 24 * 3600 * 1000) return false;
+      if (historyFilter === 'custom') {
+        const isoDate = new Date(ts).toISOString().slice(0, 10);
+        if (customStartDate && isoDate < customStartDate) return false;
+        if (customEndDate && isoDate > customEndDate) return false;
+      }
+      if (historySearch.trim()) {
+        const q = historySearch.toLowerCase();
+        const dateStr = new Date(ts).toLocaleString('en-GB', { timeZone: 'Asia/Dhaka' }).toLowerCase();
+        return (
+          dateStr.includes(q) ||
+          row.latitude.toString().includes(q) ||
+          row.longitude.toString().includes(q) ||
+          (row.device_name || '').toLowerCase().includes(q)
+        );
+      }
+      return true;
+    });
+  }, [activeDeviceLocations, historyFilter, historySearch, customStartDate, customEndDate]);
+
+  const exportHistoryCSV = () => {
+    if (filteredHistory.length === 0) {
+      triggerToast('No location records to export.');
+      return;
+    }
+    const headers = ['Date', 'Time', 'Latitude', 'Longitude', 'Accuracy(m)', 'Battery(%)', 'Sync Status'];
+    const rows = filteredHistory.map((r) => {
+      const d = new Date(Number(r.recorded_at));
+      return [
+        d.toLocaleDateString('en-GB', { timeZone: 'Asia/Dhaka' }),
+        d.toLocaleTimeString('en-US', { timeZone: 'Asia/Dhaka' }),
+        r.latitude,
+        r.longitude,
+        Math.round(r.accuracy_meters || 0),
+        r.battery_percent ?? '',
+        'SYNCED',
+      ];
+    });
+    const csv = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map((e) => e.join(','))].join('\n');
+    const link = document.createElement('a');
+    link.setAttribute('href', encodeURI(csv));
+    link.setAttribute('download', `ORBIT_History_${new Date().toISOString().slice(0, 10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    triggerToast('CSV exported successfully.');
+  };
+
+  // Handle Login Submit
+  const handleAdminLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoginError('');
+    if (!supabaseUrl.trim().startsWith('https://')) {
+      setLoginError('Enter your valid Supabase Project URL (https://xxxx.supabase.co).');
+      return;
+    }
+    if (!sdksReady) {
+      setLoginError('SDK still initializing, please retry in a second.');
+      return;
+    }
+
+    setLoginLoading(true);
+    localStorage.setItem('orbit_supabase_url', supabaseUrl.trim());
+    localStorage.setItem('orbit_supabase_key', supabaseKey.trim());
+
+    const client = (window as any).supabase.createClient(supabaseUrl.trim(), supabaseKey.trim(), {
+      auth: { persistSession: true, storage: window.sessionStorage },
+    });
+    setSupabaseClient(client);
+
+    const { data, error } = await client.auth.signInWithPassword({
+      email: loginEmail.trim(),
+      password: loginPassword,
+    });
+
+    setLoginLoading(false);
+    if (error) {
+      setLoginError(error.message);
+    } else if (data?.user) {
+      setSessionUser(data.user);
+    }
+  };
+
+  const handleLogout = async () => {
+    if (supabaseClient) await supabaseClient.auth.signOut();
+    setSessionUser(null);
+    setLocations([]);
+  };
+
+  // ============================================================================
+  // AUTHENTICATION & SUPABASE CONNECTION GATE
+  // ============================================================================
+  if (authChecking) {
+    return (
+      <div className="h-screen bg-[#050912] text-cyan-400 flex items-center justify-center text-xs font-mono">
+        Initializing ORBIT Encrypted Telemetry Session...
       </div>
+    );
+  }
 
-      <div class="mt-6 rounded-2xl glass-card p-3.5 border border-emerald-500/25">
-        <div class="flex items-center gap-2 text-emerald-400 text-xs font-semibold mb-1">
-          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
-          <span>System Status: Online</span>
+  if (!sessionUser) {
+    return (
+      <div className="min-h-screen bg-[#050912] text-slate-100 flex items-center justify-center p-4">
+        <div className="w-full max-w-md rounded-2xl bg-[#0B1324] border border-cyan-500/30 p-7 shadow-2xl">
+          <div className="flex items-center gap-3 mb-5">
+            <div className="w-11 h-11 rounded-xl bg-cyan-500/15 border border-cyan-400/40 flex items-center justify-center text-cyan-400">
+              <Radar className="w-6 h-6" />
+            </div>
+            <div>
+              <h1 className="text-lg font-bold text-white leading-none">ORBIT Intelligence</h1>
+              <p className="text-xs text-cyan-400 mt-1">Supabase Live Admin Authentication</p>
+            </div>
+          </div>
+
+          <form onSubmit={handleAdminLogin} className="space-y-3.5">
+            <div>
+              <label className="block text-[11px] uppercase tracking-wider text-slate-400 mb-1">
+                Supabase Project URL
+              </label>
+              <input
+                type="url"
+                required
+                value={supabaseUrl}
+                onChange={(e) => setSupabaseUrl(e.target.value)}
+                placeholder="https://your-project-id.supabase.co"
+                className="w-full rounded-xl bg-[#060B14] border border-sky-500/30 px-3.5 py-2.5 text-xs font-mono text-cyan-300 focus:border-cyan-400 focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] uppercase tracking-wider text-slate-400 mb-1">
+                Supabase Publishable Key
+              </label>
+              <input
+                type="password"
+                required
+                value={supabaseKey}
+                onChange={(e) => setSupabaseKey(e.target.value)}
+                className="w-full rounded-xl bg-[#060B14] border border-sky-500/30 px-3.5 py-2.5 text-xs font-mono text-slate-300 focus:border-cyan-400 focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] uppercase tracking-wider text-slate-400 mb-1">
+                Admin Email
+              </label>
+              <input
+                type="email"
+                required
+                value={loginEmail}
+                onChange={(e) => setLoginEmail(e.target.value)}
+                placeholder="razinhowlader272@gmail.com"
+                className="w-full rounded-xl bg-[#060B14] border border-sky-500/30 px-3.5 py-2.5 text-xs text-white focus:border-cyan-400 focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] uppercase tracking-wider text-slate-400 mb-1">
+                Admin Password
+              </label>
+              <input
+                type="password"
+                required
+                value={loginPassword}
+                onChange={(e) => setLoginPassword(e.target.value)}
+                placeholder="Enter Supabase password"
+                className="w-full rounded-xl bg-[#060B14] border border-sky-500/30 px-3.5 py-2.5 text-xs text-white focus:border-cyan-400 focus:outline-none"
+              />
+            </div>
+
+            {loginError && (
+              <div className="rounded-lg bg-rose-500/15 border border-rose-500/30 px-3 py-2 text-xs text-rose-300">
+                {loginError}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={loginLoading}
+              className="w-full rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 py-2.5 text-xs font-bold text-slate-950 hover:opacity-95 transition flex items-center justify-center gap-2"
+            >
+              <Lock className="w-4 h-4" />
+              {loginLoading ? 'Authenticating...' : 'Authenticate & Enter CRM'}
+            </button>
+          </form>
         </div>
-        <p id="bd-clock" class="text-[11px] text-slate-300 font-mono">Loading BD Time...</p>
       </div>
-    </aside>
+    );
+  }
 
-    <!-- RIGHT MAIN WORKSPACE -->
-    <main class="flex-1 flex flex-col overflow-x-hidden">
+  // ============================================================================
+  // COMPUTED LIVE METRICS
+  // ============================================================================
+  const isDeviceOnline =
+    latestRecord && Date.now() - Number(latestRecord.recorded_at) < 5 * 60 * 1000 && deviceControl.tracking_enabled;
+  const routeCoordinates: [number, number][] = activeDeviceLocations
+    .slice(0, 30)
+    .map((r) => [r.latitude, r.longitude]);
+  const currentCenter: [number, number] = latestRecord
+    ? [latestRecord.latitude, latestRecord.longitude]
+    : DEFAULT_MAP_CENTER;
+  const unreadCount = notifications.filter((n) => !n.read).length;
 
-      <!-- TOP HEADER -->
-      <header class="h-16 border-b border-orbitBorder bg-orbitSidebar/70 backdrop-blur px-6 flex items-center justify-between">
-        <div class="flex items-center gap-3">
-          <span class="inline-flex items-center gap-2 rounded-full bg-emerald-500/10 border border-emerald-500/30 px-3 py-1 text-xs text-emerald-400">
-            <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-            Track • Monitor • Secure
-          </span>
-          <select id="device-selector" onchange="onDeviceSelected()"
-            class="rounded-xl bg-slate-900 border border-slate-700 px-3 py-1.5 text-xs text-cyan-300 focus:outline-none">
-            <option value="ALL">All Paired Devices</option>
-          </select>
-        </div>
+  const navItems: { id: NavPage; label: string; icon: React.ReactNode; badge?: number }[] = [
+    { id: 'overview', label: 'Overview', icon: <Home className="w-4 h-4" /> },
+    { id: 'live-map', label: 'Live Map', icon: <MapPin className="w-4 h-4" /> },
+    { id: 'history', label: 'Location History', icon: <History className="w-4 h-4" /> },
+    { id: 'devices', label: 'Device Management', icon: <Smartphone className="w-4 h-4" /> },
+    { id: 'reports', label: 'Reports & Analytics', icon: <BarChart3 className="w-4 h-4" /> },
+    { id: 'geofence', label: 'Geofence Manager', icon: <Radar className="w-4 h-4" /> },
+    { id: 'visits', label: 'Visit Analytics', icon: <Compass className="w-4 h-4" /> },
+    { id: 'sync', label: 'Sync Monitor', icon: <RefreshCw className="w-4 h-4" /> },
+    { id: 'notifications', label: 'Notifications', icon: <Bell className="w-4 h-4" />, badge: unreadCount },
+    { id: 'settings', label: 'Settings', icon: <Settings className="w-4 h-4" /> },
+    { id: 'profile', label: 'Admin Profile', icon: <User className="w-4 h-4" /> },
+  ];
 
-        <div class="flex items-center gap-4">
-          <button onclick="fetchLatestLocations()" title="Force Sync" class="text-slate-400 hover:text-cyan-400 transition">
-            <i class="fa-solid fa-arrows-rotate"></i>
-          </button>
-          <div class="flex items-center gap-2.5">
-            <div class="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center text-xs font-bold">A</div>
-            <div class="hidden sm:block text-left">
-              <p class="text-xs font-semibold text-white leading-none">Super Admin</p>
-              <p id="logged-user-email" class="text-[10px] text-slate-400">Authenticated</p>
-            </div>
-          </div>
-          <button onclick="logoutAdmin()" class="rounded-lg bg-rose-500/15 border border-rose-500/30 px-3 py-1.5 text-xs text-rose-400 hover:bg-rose-500 hover:text-white transition">
-            Logout
-          </button>
-        </div>
-      </header>
+  const pageTitles: Record<NavPage, string> = {
+    overview: 'Command Overview',
+    'live-map': 'Live Satellite Map',
+    history: 'Location History',
+    devices: 'Device Management',
+    reports: 'Reports & Analytics',
+    geofence: 'Geofence Manager',
+    visits: 'Visit Analytics',
+    sync: 'Sync Monitor',
+    notifications: 'Notification Center',
+    settings: 'System Settings',
+    profile: 'Admin Profile',
+  };
 
-      <!-- DASHBOARD CONTENT -->
-      <div class="p-5 space-y-5">
-
-        <!-- ROW 1: 6 KPI METRIC CARDS -->
-        <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3.5">
-          <div class="rounded-2xl glass-card p-4 flex items-center gap-3.5">
-            <div class="w-10 h-10 rounded-xl bg-blue-500/15 text-blue-400 flex items-center justify-center text-lg">
-              <i class="fa-solid fa-mobile-screen"></i>
-            </div>
-            <div>
-              <p id="stat-total-devices" class="text-xl font-bold text-white">0</p>
-              <p class="text-[11px] text-slate-400">Total Devices</p>
-            </div>
-          </div>
-
-          <div class="rounded-2xl glass-card p-4 flex items-center gap-3.5">
-            <div class="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center text-lg">
-              <i class="fa-solid fa-wifi"></i>
-            </div>
-            <div>
-              <p id="stat-online-devices" class="text-xl font-bold text-emerald-400">0</p>
-              <p class="text-[11px] text-slate-400">Online Devices</p>
-            </div>
-          </div>
-
-          <div class="rounded-2xl glass-card p-4 flex items-center gap-3.5">
-            <div class="w-10 h-10 rounded-xl bg-rose-500/15 text-rose-400 flex items-center justify-center text-lg">
-              <i class="fa-solid fa-ban"></i>
-            </div>
-            <div>
-              <p id="stat-offline-devices" class="text-xl font-bold text-rose-400">0</p>
-              <p class="text-[11px] text-slate-400">Offline Devices</p>
-            </div>
-          </div>
-
-          <div class="rounded-2xl glass-card p-4 flex items-center gap-3.5">
-            <div class="w-10 h-10 rounded-xl bg-purple-500/15 text-purple-400 flex items-center justify-center text-lg">
-              <i class="fa-solid fa-location-crosshairs"></i>
-            </div>
-            <div>
-              <p id="stat-gps-active" class="text-xl font-bold text-purple-300">Yes</p>
-              <p class="text-[11px] text-slate-400">GPS Active</p>
-            </div>
-          </div>
-
-          <div class="rounded-2xl glass-card p-4 flex items-center gap-3.5">
-            <div class="w-10 h-10 rounded-xl bg-cyan-500/15 text-cyan-400 flex items-center justify-center text-lg">
-              <i class="fa-solid fa-battery-three-quarters"></i>
-            </div>
-            <div class="flex-1">
-              <p id="stat-battery" class="text-xl font-bold text-white">--%</p>
-              <div class="w-full bg-slate-800 h-1.5 rounded-full mt-1">
-                <div id="stat-battery-bar" class="bg-cyan-400 h-1.5 rounded-full" style="width: 0%"></div>
-              </div>
-            </div>
-          </div>
-
-          <div class="rounded-2xl glass-card p-4 flex items-center gap-3.5">
-            <div class="w-10 h-10 rounded-xl bg-amber-500/15 text-amber-400 flex items-center justify-center text-lg">
-              <i class="fa-regular fa-clock"></i>
-            </div>
-            <div>
-              <p id="stat-last-update" class="text-sm font-bold text-white">Waiting...</p>
-              <p class="text-[11px] text-slate-400">Last Update</p>
-            </div>
-          </div>
-        </div>
-
-        <!-- ROW 2: LIVE SATELLITE MAP (LEFT) + DEVICE DETAILS & REMOTE CONTROLS (RIGHT) -->
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-
-          <!-- Live Satellite Map Card -->
-          <div class="lg:col-span-8 rounded-2xl glass-card p-4 flex flex-col">
-            <div class="flex items-center justify-between mb-3">
-              <div class="flex items-center gap-2.5">
-                <i class="fa-solid fa-location-dot text-cyan-400"></i>
-                <h3 class="font-semibold text-sm text-white">Live Location</h3>
-                <span class="rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-0.5 text-[10px] text-emerald-400">
-                  ● Real-Time
-                </span>
-              </div>
-              <span class="text-[11px] text-cyan-400 font-mono">Auto Refresh: 30s</span>
-            </div>
-
-            <div id="live-map" class="w-full h-[430px] rounded-xl overflow-hidden border border-slate-800 z-10"></div>
-          </div>
-
-          <!-- Device Details + Remote Device Controls Panel -->
-          <div class="lg:col-span-4 rounded-2xl glass-card p-5 flex flex-col justify-between space-y-4">
-            <div>
-              <div class="flex items-center gap-2 text-cyan-400 text-xs font-semibold uppercase tracking-wider mb-3">
-                <i class="fa-solid fa-mobile-retro"></i>
-                <span>Device Details</span>
-              </div>
-
-              <div class="flex items-center gap-3.5 mb-4">
-                <div class="w-14 h-20 rounded-2xl bg-gradient-to-b from-cyan-500/30 via-blue-600/20 to-slate-900 border border-cyan-400/40 flex items-center justify-center shadow-lg">
-                  <i class="fa-solid fa-shield-halved text-xl text-cyan-300"></i>
+  // ============================================================================
+  // RENDER ACTIVE PAGE
+  // ============================================================================
+  const renderPageContent = () => {
+    switch (activePage) {
+      // ----------------------------------------------------------------------
+      // 1. OVERVIEW (SINGLE-SCREEN 100VH FIT — NO PAGE SCROLLING)
+      // ----------------------------------------------------------------------
+      case 'overview':
+        return (
+          <div className="h-full grid grid-rows-[auto_1fr_195px] gap-2.5 overflow-hidden">
+            {/* ROW 1: 6 COMPACT HORIZONTAL KPI CARDS */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-2.5">
+              {/* Total Devices */}
+              <div className="rounded-xl bg-[#0D1627]/95 border border-blue-500/25 px-3 py-2 flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-blue-500/15 border border-blue-400/30 flex items-center justify-center text-blue-400 shrink-0">
+                  <Smartphone className="w-4 h-4" />
                 </div>
-                <div>
-                  <h4 id="detail-device-name" class="text-base font-bold text-white">No Device</h4>
-                  <span id="detail-status-badge" class="inline-block mt-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] text-emerald-400">
-                    ● Online
-                  </span>
-                  <p id="detail-device-id" class="text-[11px] font-mono text-slate-400 mt-1">ID: --</p>
+                <div className="min-w-0">
+                  <div className="text-lg font-bold text-white leading-none">{uniqueDevices.length}</div>
+                  <div className="text-[10px] text-slate-400 truncate mt-0.5">Total Devices</div>
                 </div>
               </div>
 
-              <div class="space-y-2 text-xs border-t border-slate-800 pt-3">
-                <div class="flex justify-between">
-                  <span class="text-slate-400">Coordinates:</span>
-                  <span id="detail-coords" class="font-mono text-slate-200">--</span>
+              {/* Online Devices */}
+              <div className="rounded-xl bg-[#0D1627]/95 border border-emerald-500/30 px-3 py-2 flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center text-emerald-400 shrink-0">
+                  <Wifi className="w-4 h-4" />
                 </div>
-                <div class="flex justify-between">
-                  <span class="text-slate-400">GPS Accuracy:</span>
-                  <span id="detail-accuracy" class="text-cyan-400 font-semibold">-- m</span>
-                </div>
-                <div class="flex justify-between">
-                  <span class="text-slate-400">Last Sync:</span>
-                  <span id="detail-last-sync" class="text-slate-200">--</span>
+                <div className="min-w-0">
+                  <div className="text-lg font-bold text-emerald-400 leading-none">{isDeviceOnline ? 1 : 0}</div>
+                  <div className="text-[10px] text-slate-400 truncate mt-0.5">Online Devices</div>
                 </div>
               </div>
 
-              <!-- ==================== REMOTE DEVICE CONTROLS ==================== -->
-              <div class="mt-4 pt-4 border-t border-slate-800 space-y-3">
-                <div class="flex items-center justify-between">
-                  <span class="text-[11px] font-bold uppercase tracking-wider text-cyan-400 flex items-center gap-1.5">
-                    <i class="fa-solid fa-sliders"></i> Remote Device Controls
-                  </span>
-                  <span id="control-feedback" class="text-[10px] text-emerald-400 font-medium hidden">
-                    <i class="fa-solid fa-check-circle"></i> Sent!
-                  </span>
+              {/* Offline Devices */}
+              <div className="rounded-xl bg-[#0D1627]/95 border border-rose-500/25 px-3 py-2 flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-rose-500/15 border border-rose-400/30 flex items-center justify-center text-rose-400 shrink-0">
+                  <WifiOff className="w-4 h-4" />
                 </div>
-
-                <!-- 1. Live Tracking Toggle -->
-                <div class="flex items-center justify-between rounded-xl bg-slate-900/90 border border-slate-800 px-3.5 py-2.5">
-                  <div>
-                    <p class="text-xs font-semibold text-white">Live Tracking</p>
-                    <p id="tracking-toggle-sub" class="text-[10px] text-slate-400">GPS Telemetry Stream</p>
+                <div className="min-w-0">
+                  <div className="text-lg font-bold text-rose-400 leading-none">
+                    {uniqueDevices.length > 0 && !isDeviceOnline ? 1 : 0}
                   </div>
-                  <label class="relative inline-flex items-center cursor-pointer">
-                    <input type="checkbox" id="ctrl-tracking-enabled" class="sr-only peer" checked onchange="sendRemoteControlUpdate()">
-                    <div class="w-10 h-5 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-cyan-500"></div>
-                  </label>
+                  <div className="text-[10px] text-slate-400 truncate mt-0.5">Offline Devices</div>
+                </div>
+              </div>
+
+              {/* GPS Active Status */}
+              <div className="rounded-xl bg-[#0D1627]/95 border border-purple-500/30 px-3 py-2 flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-purple-500/15 border border-purple-400/30 flex items-center justify-center text-purple-400 shrink-0">
+                  <MapPin className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-sm font-bold text-emerald-400 leading-none">
+                    {latestRecord ? (deviceControl.tracking_enabled ? 'Yes' : 'Paused') : 'Idle'}
+                  </div>
+                  <div className="text-[10px] text-slate-400 truncate mt-0.5">GPS Active</div>
+                </div>
+              </div>
+
+              {/* Battery Percentage */}
+              <div className="rounded-xl bg-[#0D1627]/95 border border-cyan-500/30 px-3 py-2 flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-cyan-500/15 border border-cyan-400/30 flex items-center justify-center text-cyan-400 shrink-0">
+                  <Battery className="w-4 h-4" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="text-sm font-bold text-white leading-none">
+                    {latestRecord?.battery_percent != null ? `${latestRecord.battery_percent}%` : '--%'}
+                  </div>
+                  <div className="w-full h-1 rounded-full bg-slate-800 mt-1.5 overflow-hidden">
+                    <div
+                      className="h-full bg-gradient-to-r from-emerald-400 to-cyan-400"
+                      style={{ width: `${latestRecord?.battery_percent ?? 0}%` }}
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Last Update */}
+              <div className="rounded-xl bg-[#0D1627]/95 border border-amber-500/30 px-3 py-2 flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-amber-500/15 border border-amber-400/30 flex items-center justify-center text-amber-400 shrink-0">
+                  <Clock className="w-4 h-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-white truncate leading-none">
+                    {latestRecord ? formatRelativeTime(Number(latestRecord.recorded_at)) : 'Waiting...'}
+                  </div>
+                  <div className="text-[10px] text-slate-400 truncate mt-0.5">Last Update</div>
+                </div>
+              </div>
+            </div>
+
+            {/* ROW 2: LIVE SATELLITE MAP (LEFT 8 COLS) + DEVICE DETAILS & REMOTE CONTROLS (RIGHT 4 COLS) */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 min-h-0">
+              {/* Central Map Card */}
+              <div className="lg:col-span-8 rounded-xl bg-[#0D1627]/95 border border-sky-500/25 p-3 flex flex-col min-h-0">
+                <div className="flex items-center justify-between mb-2 shrink-0">
+                  <div className="flex items-center gap-2">
+                    <MapPin className="w-3.5 h-3.5 text-cyan-400" />
+                    <span className="text-xs font-semibold text-white">Live Location</span>
+                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-[10px] text-emerald-400">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
+                      Real-Time
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 text-[10px] text-cyan-400 font-mono">
+                    <span>Supabase Realtime: {realtimeConnected ? 'Connected' : 'Syncing'}</span>
+                  </div>
                 </div>
 
-                <!-- 2. Tracking Mode Selector -->
-                <div class="rounded-xl bg-slate-900/90 border border-slate-800 px-3.5 py-2.5">
-                  <label for="ctrl-tracking-mode" class="block text-[11px] text-slate-400 mb-1.5">Tracking Mode</label>
-                  <select id="ctrl-tracking-mode" onchange="sendRemoteControlUpdate()"
-                    class="w-full rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs text-cyan-300 focus:border-cyan-400 focus:outline-none">
-                    <option value="AUTO">AUTO — Adaptive (Smart 20m)</option>
-                    <option value="FAST">FAST — Live Pursuit (25s)</option>
-                    <option value="ECO">ECO — Battery Saver (5m)</option>
-                  </select>
+                <div className="flex-1 min-h-0">
+                  <SatelliteMap
+                    center={currentCenter}
+                    zoom={15}
+                    hasDeviceData={!!latestRecord}
+                    route={routeCoordinates}
+                    accuracy={latestRecord?.accuracy_meters || 10}
+                    geofences={geofences}
+                    heightClass="h-full"
+                    deviceLabel={latestRecord?.device_name || latestRecord?.device_id || 'Device'}
+                    lastUpdate={latestRecord ? formatRelativeTime(Number(latestRecord.recorded_at)) : '--'}
+                  />
+                </div>
+              </div>
+
+              {/* Right Panel: Device Details + Remote Controls */}
+              <div className="lg:col-span-4 rounded-xl bg-[#0D1627]/95 border border-sky-500/25 p-3 flex flex-col justify-between min-h-0 overflow-y-auto">
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="text-xs font-semibold text-white flex items-center gap-1.5">
+                      <Smartphone className="w-3.5 h-3.5 text-cyan-400" /> Device Details
+                    </span>
+                    <span className="text-[10px] font-mono text-cyan-400">
+                      {latestRecord?.device_id || 'NO DEVICE'}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-3 rounded-lg bg-[#080E1B] border border-sky-500/15 p-2 mb-2">
+                    <div className="w-9 h-14 rounded-lg bg-gradient-to-b from-blue-600/30 to-slate-950 border border-slate-700 flex items-center justify-center shrink-0">
+                      <ShieldCheck className="w-4 h-4 text-cyan-300" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="text-xs font-bold text-white truncate">
+                        {latestRecord?.device_name || 'Awaiting ORBIT App'}
+                      </div>
+                      <div className="flex items-center gap-2 mt-0.5">
+                        <span
+                          className={`text-[10px] font-semibold ${
+                            isDeviceOnline ? 'text-emerald-400' : 'text-slate-400'
+                          }`}
+                        >
+                          {isDeviceOnline ? 'Online' : 'Standby'}
+                        </span>
+                        <span className="text-[10px] text-slate-500">•</span>
+                        <span className="text-[10px] text-cyan-300">
+                          ±{Math.round(latestRecord?.accuracy_meters || 0)}m
+                        </span>
+                      </div>
+                      <div className="text-[10px] font-mono text-slate-400 truncate mt-0.5">
+                        {latestRecord
+                          ? `${latestRecord.latitude.toFixed(4)}, ${latestRecord.longitude.toFixed(4)}`
+                          : 'Coordinates pending'}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* REMOTE DEVICE CONTROLS (SUPABASE `device_controls`) */}
+                  <div className="space-y-1.5 pt-1.5 border-t border-slate-800">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-bold uppercase tracking-wider text-cyan-400 flex items-center gap-1">
+                        <Sliders className="w-3 h-3" /> Remote Controls
+                      </span>
+                      {sendingControl && <span className="text-[10px] text-amber-300">Syncing...</span>}
+                    </div>
+
+                    {/* Live Tracking Toggle */}
+                    <div className="flex items-center justify-between rounded-lg bg-[#080E1B] border border-slate-800 px-2.5 py-1.5">
+                      <span className="text-[11px] font-medium text-slate-200">Live Tracking</span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateRemoteControl(
+                            { tracking_enabled: !deviceControl.tracking_enabled },
+                            `Live Tracking ${!deviceControl.tracking_enabled ? 'Enabled' : 'Paused'}`
+                          )
+                        }
+                        className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold transition ${
+                          deviceControl.tracking_enabled
+                            ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40'
+                            : 'bg-rose-500/20 text-rose-400 border border-rose-500/40'
+                        }`}
+                      >
+                        {deviceControl.tracking_enabled ? 'ON' : 'OFF'}
+                      </button>
+                    </div>
+
+                    {/* Tracking Mode Selector */}
+                    <div className="flex items-center justify-between rounded-lg bg-[#080E1B] border border-slate-800 px-2.5 py-1.5">
+                      <span className="text-[11px] font-medium text-slate-200">Mode</span>
+                      <select
+                        value={deviceControl.tracking_mode}
+                        onChange={(e) =>
+                          updateRemoteControl(
+                            { tracking_mode: e.target.value as 'AUTO' | 'FAST' | 'ECO' },
+                            `Tracking Mode: ${e.target.value}`
+                          )
+                        }
+                        className="rounded bg-slate-900 border border-slate-700 px-2 py-0.5 text-[11px] text-cyan-300 focus:outline-none"
+                      >
+                        <option value="AUTO">AUTO (Smart 20m)</option>
+                        <option value="FAST">FAST (Live 25s)</option>
+                        <option value="ECO">ECO (Saver 5m)</option>
+                      </select>
+                    </div>
+
+                    {/* Ping Location Now */}
+                    <button
+                      type="button"
+                      onClick={() => updateRemoteControl({ force_ping: true }, 'Force Ping Command Sent')}
+                      className="w-full rounded-lg bg-cyan-500/15 border border-cyan-400/40 py-1.5 text-[11px] font-semibold text-cyan-300 hover:bg-cyan-500 hover:text-slate-950 transition flex items-center justify-center gap-1.5"
+                    >
+                      <Radio className="w-3.5 h-3.5" /> Ping Location Now
+                    </button>
+                  </div>
                 </div>
 
-                <!-- 3. Ping Location Now Button -->
-                <button type="button" id="ctrl-ping-btn" onclick="triggerForcePing()"
-                  class="w-full rounded-xl bg-cyan-500/15 border border-cyan-400/40 py-2 text-xs font-semibold text-cyan-300 hover:bg-cyan-500 hover:text-slate-950 transition flex items-center justify-center gap-2">
-                  <i class="fa-solid fa-satellite"></i>
-                  <span>Ping Location Now</span>
+                <button
+                  onClick={() => setActivePage('devices')}
+                  className="mt-2 w-full rounded-lg bg-gradient-to-r from-blue-600/30 to-cyan-500/30 border border-cyan-400/30 py-1.5 text-[11px] font-semibold text-cyan-200 hover:from-cyan-500 hover:to-blue-600 hover:text-slate-950 transition"
+                >
+                  View Full Details
                 </button>
               </div>
             </div>
 
-            <a id="open-google-maps-btn" href="https://www.google.com/maps" target="_blank"
-              class="w-full block text-center rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 py-2.5 text-xs font-bold text-slate-950 hover:opacity-95 transition">
-              Open in Google Maps →
-            </a>
+            {/* ROW 3: COMPACT BOTTOM PANELS (ANALYTICS + ROUTE + ACTIVITY) */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 min-h-0">
+              {/* 1. Location Analytics */}
+              <div className="lg:col-span-4 rounded-xl bg-[#0D1627]/95 border border-sky-500/25 p-3 flex flex-col min-h-0">
+                <div className="flex items-center justify-between mb-1.5 shrink-0">
+                  <span className="text-xs font-semibold text-white flex items-center gap-1.5">
+                    <BarChart3 className="w-3.5 h-3.5 text-cyan-400" /> Location Analytics
+                  </span>
+                  <select
+                    value={analyticsRange}
+                    onChange={(e) => setAnalyticsRange(e.target.value as any)}
+                    className="rounded bg-[#080E1B] border border-sky-500/30 px-1.5 py-0.5 text-[10px] text-slate-300"
+                  >
+                    <option value="24h">24 Hours</option>
+                    <option value="weekly">Weekly</option>
+                    <option value="monthly">Monthly</option>
+                  </select>
+                </div>
+
+                <div className="flex-1 min-h-0">
+                  {analyticsChartData.length === 0 ? (
+                    <div className="h-full flex items-center justify-center text-[11px] text-slate-500">
+                      Awaiting telemetry records for analytics
+                    </div>
+                  ) : (
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart data={analyticsChartData}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.08)" vertical={false} />
+                        <XAxis dataKey="label" tick={{ fill: '#94A3B8', fontSize: 9 }} axisLine={false} tickLine={false} />
+                        <YAxis tick={{ fill: '#94A3B8', fontSize: 9 }} axisLine={false} tickLine={false} width={20} />
+                        <Tooltip
+                          contentStyle={{
+                            backgroundColor: '#0B1324',
+                            borderColor: '#22D3EE',
+                            borderRadius: '6px',
+                            fontSize: '10px',
+                          }}
+                        />
+                        <Bar dataKey="pings" radius={[3, 3, 0, 0]}>
+                          {analyticsChartData.map((entry, idx) => (
+                            <Cell key={`c-${idx}`} fill={entry.peak ? '#22D3EE' : '#2563EB'} />
+                          ))}
+                        </Bar>
+                      </BarChart>
+                    </ResponsiveContainer>
+                  )}
+                </div>
+              </div>
+
+              {/* 2. Movement Route Preview */}
+              <div className="lg:col-span-4 rounded-xl bg-[#0D1627]/95 border border-sky-500/25 p-3 flex flex-col min-h-0">
+                <div className="flex items-center justify-between mb-1.5 shrink-0">
+                  <span className="text-xs font-semibold text-white flex items-center gap-1.5">
+                    <Navigation className="w-3.5 h-3.5 text-cyan-400" /> Movement Route
+                  </span>
+                  <button
+                    onClick={() => setActivePage('live-map')}
+                    className="rounded bg-blue-500/15 border border-blue-400/30 px-2 py-0.5 text-[10px] text-cyan-300 hover:bg-cyan-500 hover:text-slate-950 transition"
+                  >
+                    View Full Map
+                  </button>
+                </div>
+                <div className="flex-1 min-h-0">
+                  <SatelliteMap
+                    center={currentCenter}
+                    zoom={14}
+                    hasDeviceData={!!latestRecord}
+                    route={routeCoordinates}
+                    interactive={false}
+                    showControls={false}
+                    heightClass="h-full"
+                  />
+                </div>
+              </div>
+
+              {/* 3. Recent Activity */}
+              <div className="lg:col-span-4 rounded-xl bg-[#0D1627]/95 border border-sky-500/25 p-3 flex flex-col min-h-0">
+                <div className="flex items-center justify-between mb-1.5 shrink-0">
+                  <span className="text-xs font-semibold text-white flex items-center gap-1.5">
+                    <Activity className="w-3.5 h-3.5 text-cyan-400" /> Recent Activity
+                  </span>
+                  <button
+                    onClick={() => setActivePage('notifications')}
+                    className="rounded bg-blue-500/15 border border-blue-400/30 px-2 py-0.5 text-[10px] text-cyan-300 hover:bg-cyan-500 hover:text-slate-950 transition"
+                  >
+                    View All
+                  </button>
+                </div>
+
+                <div className="flex-1 overflow-y-auto space-y-2 pr-1">
+                  {activities.length === 0 ? (
+                    <div className="h-full flex items-center justify-center text-[11px] text-slate-500">
+                      No telemetry events logged yet
+                    </div>
+                  ) : (
+                    activities.slice(0, 6).map((act) => (
+                      <div key={act.id} className="relative pl-4 border-l border-slate-800">
+                        <span className="absolute -left-[4px] top-1 w-2 h-2 rounded-full bg-cyan-400" />
+                        <div className="text-[11px] font-semibold text-slate-100 leading-tight">{act.type}</div>
+                        <div className="text-[10px] text-slate-400 truncate">
+                          <span className="text-emerald-400">{act.time}</span> • {act.detail}
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            </div>
           </div>
-        </div>
+        );
 
-        <!-- ROW 3: ANALYTICS CHART + MINI ROUTE MAP + RECENT ACTIVITY -->
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-
-          <div class="lg:col-span-4 rounded-2xl glass-card p-4">
-            <div class="flex items-center justify-between mb-3">
-              <h3 class="text-xs font-semibold text-white flex items-center gap-2">
-                <i class="fa-solid fa-chart-column text-cyan-400"></i> Location Analytics (24 Hours)
-              </h3>
-              <span class="text-[10px] text-slate-400">24 Hours</span>
+      // ----------------------------------------------------------------------
+      // 2. LIVE MAP VIEW
+      // ----------------------------------------------------------------------
+      case 'live-map':
+        return (
+          <div className="h-full flex flex-col rounded-2xl bg-[#0D1627]/95 border border-sky-500/25 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3 shrink-0">
+              <div>
+                <h2 className="text-sm font-bold text-white flex items-center gap-2">
+                  <Globe className="w-4 h-4 text-cyan-400" /> Full-Scale Satellite Intelligence Map
+                </h2>
+                <p className="text-[11px] text-slate-400">
+                  Live coordinates, historical trajectory, accuracy circle, and active geofence zones.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => updateRemoteControl({ force_ping: true }, 'Force Ping Command Sent')}
+                  className="rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 px-3.5 py-1.5 text-xs font-bold text-slate-950 flex items-center gap-1.5"
+                >
+                  <Radio className="w-3.5 h-3.5" /> Ping Location Now
+                </button>
+              </div>
             </div>
-            <div class="h-44">
-              <canvas id="analytics-chart"></canvas>
+            <div className="flex-1 min-h-[420px]">
+              <SatelliteMap
+                center={currentCenter}
+                zoom={16}
+                hasDeviceData={!!latestRecord}
+                route={routeCoordinates}
+                accuracy={latestRecord?.accuracy_meters || 10}
+                geofences={geofences}
+                heightClass="h-full"
+                deviceLabel={latestRecord?.device_name || latestRecord?.device_id || 'Device'}
+                lastUpdate={latestRecord ? formatRelativeTime(Number(latestRecord.recorded_at)) : '--'}
+              />
             </div>
           </div>
+        );
 
-          <div class="lg:col-span-4 rounded-2xl glass-card p-4">
-            <div class="flex items-center justify-between mb-3">
-              <h3 class="text-xs font-semibold text-white flex items-center gap-2">
-                <i class="fa-solid fa-route text-cyan-400"></i> Movement Route (Recent)
-              </h3>
-              <span class="text-[10px] text-cyan-400">Polyline Trace</span>
+      // ----------------------------------------------------------------------
+      // 3. LOCATION HISTORY VIEW
+      // ----------------------------------------------------------------------
+      case 'history':
+        return (
+          <div className="space-y-4">
+            <div className="rounded-2xl bg-[#0D1627]/95 border border-sky-500/25 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(['24h', '7d', '30d', 'custom'] as const).map((tab) => (
+                    <button
+                      key={tab}
+                      onClick={() => setHistoryFilter(tab)}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
+                        historyFilter === tab
+                          ? 'bg-cyan-500 text-slate-950'
+                          : 'bg-[#080E1B] text-slate-300 border border-sky-500/20'
+                      }`}
+                    >
+                      {tab === '24h'
+                        ? 'Last 24 Hours'
+                        : tab === '7d'
+                        ? 'Last 7 Days'
+                        : tab === '30d'
+                        ? 'Last 30 Days'
+                        : 'Custom Range'}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <div className="relative">
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+                    <input
+                      type="text"
+                      value={historySearch}
+                      onChange={(e) => setHistorySearch(e.target.value)}
+                      placeholder="Filter coordinates or date..."
+                      className="rounded-xl bg-[#080E1B] border border-sky-500/25 pl-8 pr-3 py-1.5 text-xs text-white focus:outline-none"
+                    />
+                  </div>
+                  <button
+                    onClick={exportHistoryCSV}
+                    className="rounded-xl bg-emerald-500/15 border border-emerald-400/40 px-3.5 py-1.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-500 hover:text-slate-950 transition flex items-center gap-1.5"
+                  >
+                    <Download className="w-3.5 h-3.5" /> Export CSV
+                  </button>
+                </div>
+              </div>
+
+              {historyFilter === 'custom' && (
+                <div className="mb-3 flex flex-wrap items-center gap-3 rounded-xl bg-[#080E1B] border border-sky-500/20 p-2.5 text-xs">
+                  <span className="text-slate-400">From:</span>
+                  <input
+                    type="date"
+                    value={customStartDate}
+                    onChange={(e) => setCustomStartDate(e.target.value)}
+                    className="rounded bg-slate-900 border border-slate-700 px-2 py-1 text-white"
+                  />
+                  <span className="text-slate-400">To:</span>
+                  <input
+                    type="date"
+                    value={customEndDate}
+                    onChange={(e) => setCustomEndDate(e.target.value)}
+                    className="rounded bg-slate-900 border border-slate-700 px-2 py-1 text-white"
+                  />
+                </div>
+              )}
+
+              <div className="mb-4">
+                <SatelliteMap
+                  center={currentCenter}
+                  zoom={14}
+                  hasDeviceData={filteredHistory.length > 0}
+                  route={filteredHistory.map((r) => [r.latitude, r.longitude])}
+                  heightClass="h-52"
+                />
+              </div>
+
+              <div className="overflow-x-auto rounded-xl border border-slate-800">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-[#080E1B] text-slate-400 uppercase text-[10px]">
+                    <tr>
+                      <th className="px-4 py-2.5">Date</th>
+                      <th className="px-4 py-2.5">Time</th>
+                      <th className="px-4 py-2.5">Latitude</th>
+                      <th className="px-4 py-2.5">Longitude</th>
+                      <th className="px-4 py-2.5">Accuracy</th>
+                      <th className="px-4 py-2.5">Battery</th>
+                      <th className="px-4 py-2.5">Sync Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-800/80">
+                    {filteredHistory.length === 0 ? (
+                      <tr>
+                        <td colSpan={7} className="px-4 py-8 text-center text-slate-500">
+                          No location history records found in Supabase yet.
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredHistory.map((row) => {
+                        const d = new Date(Number(row.recorded_at));
+                        return (
+                          <tr key={row.id} className="hover:bg-slate-800/30">
+                            <td className="px-4 py-2.5 text-slate-200">
+                              {d.toLocaleDateString('en-GB', { timeZone: 'Asia/Dhaka' })}
+                            </td>
+                            <td className="px-4 py-2.5 text-slate-300">
+                              {d.toLocaleTimeString('en-US', { timeZone: 'Asia/Dhaka' })}
+                            </td>
+                            <td className="px-4 py-2.5 font-mono text-cyan-300">{row.latitude.toFixed(5)}</td>
+                            <td className="px-4 py-2.5 font-mono text-cyan-300">{row.longitude.toFixed(5)}</td>
+                            <td className="px-4 py-2.5 text-slate-300">±{Math.round(row.accuracy_meters || 0)}m</td>
+                            <td className="px-4 py-2.5 text-slate-300">{row.battery_percent ?? '--'}%</td>
+                            <td className="px-4 py-2.5">
+                              <span className="rounded-full px-2 py-0.5 text-[10px] font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                                SYNCED
+                              </span>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
             </div>
-            <div id="route-mini-map" class="w-full h-44 rounded-xl overflow-hidden border border-slate-800 z-10"></div>
           </div>
+        );
 
-          <div class="lg:col-span-4 rounded-2xl glass-card p-4">
-            <div class="flex items-center justify-between mb-3">
-              <h3 class="text-xs font-semibold text-white flex items-center gap-2">
-                <i class="fa-solid fa-bolt text-cyan-400"></i> Recent Activity
-              </h3>
-              <span class="text-[10px] text-slate-400">Live Stream</span>
+      // ----------------------------------------------------------------------
+      // 4. DEVICE MANAGEMENT & REMOTE CONTROL
+      // ----------------------------------------------------------------------
+      case 'devices':
+        return (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div className="lg:col-span-7 rounded-2xl bg-[#0D1627]/95 border border-sky-500/25 p-5 space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="text-base font-bold text-white">Paired Devices & Remote Command Center</h2>
+                  <p className="text-xs text-slate-400">Real-time control via Supabase device_controls channel</p>
+                </div>
+                <span className="rounded-full bg-cyan-500/15 border border-cyan-500/30 px-3 py-1 text-xs font-mono text-cyan-300">
+                  {uniqueDevices.length} Paired
+                </span>
+              </div>
+
+              {uniqueDevices.length === 0 ? (
+                <div className="rounded-xl bg-[#080E1B] border border-slate-800 p-8 text-center text-xs text-slate-400">
+                  No devices have reported to Supabase yet. Install ORBIT Mobile on your phone and enable location sharing.
+                </div>
+              ) : (
+                uniqueDevices.map((dev) => (
+                  <div
+                    key={dev.device_id}
+                    className="rounded-xl bg-[#080E1B] border border-sky-500/20 p-4 flex flex-wrap items-center justify-between gap-3"
+                  >
+                    <div>
+                      <div className="text-sm font-bold text-white">{dev.device_name || dev.device_id}</div>
+                      <div className="text-xs font-mono text-cyan-400">ID: {dev.device_id}</div>
+                      <div className="text-[11px] text-slate-400 mt-1">
+                        Last Seen: {formatRelativeTime(Number(dev.recorded_at))} • Battery: {dev.battery_percent ?? '--'}%
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => setSelectedDeviceId(dev.device_id)}
+                      className={`rounded-xl px-3.5 py-2 text-xs font-semibold ${
+                        selectedDeviceId === dev.device_id
+                          ? 'bg-cyan-500 text-slate-950'
+                          : 'bg-slate-800 text-slate-200'
+                      }`}
+                    >
+                      {selectedDeviceId === dev.device_id ? 'Active Target' : 'Select Device'}
+                    </button>
+                  </div>
+                ))
+              )}
+
+              <div className="rounded-xl bg-[#080E1B] border border-sky-500/20 p-4 space-y-3">
+                <div className="text-xs font-bold text-white">Adaptive Tracking Mode</div>
+                <div className="grid grid-cols-3 gap-2">
+                  {(['AUTO', 'FAST', 'ECO'] as const).map((mode) => (
+                    <button
+                      key={mode}
+                      onClick={() => updateRemoteControl({ tracking_mode: mode }, `Mode changed to ${mode}`)}
+                      className={`rounded-xl py-2.5 text-xs font-semibold border transition ${
+                        deviceControl.tracking_mode === mode
+                          ? 'bg-cyan-500 text-slate-950 border-cyan-400'
+                          : 'bg-[#0D1627] text-slate-300 border-slate-700'
+                      }`}
+                    >
+                      {mode === 'AUTO' ? 'AUTO (20m)' : mode === 'FAST' ? 'FAST (25s)' : 'ECO (5m)'}
+                    </button>
+                  ))}
+                </div>
+              </div>
             </div>
-            <div id="recent-activity-list" class="space-y-3 max-h-44 overflow-y-auto pr-1 text-xs">
-              <p class="text-slate-500">Waiting for telemetry records...</p>
+
+            <div className="lg:col-span-5 rounded-2xl bg-[#0D1627]/95 border border-emerald-500/25 p-5 flex flex-col justify-between space-y-4">
+              <div>
+                <div className="flex items-center gap-2 text-emerald-400 text-sm font-bold mb-2">
+                  <ShieldCheck className="w-5 h-5" />
+                  <span>Consent & Remote Sharing Controls</span>
+                </div>
+                <p className="text-xs text-slate-300 leading-relaxed">
+                  Location sharing on ORBIT Mobile displays a visible system notification at all times. You can pause or resume telemetry remotely below.
+                </p>
+              </div>
+              <div className="space-y-2">
+                <button
+                  onClick={() =>
+                    updateRemoteControl(
+                      { tracking_enabled: !deviceControl.tracking_enabled },
+                      deviceControl.tracking_enabled ? 'Tracking Paused' : 'Tracking Resumed'
+                    )
+                  }
+                  className="w-full rounded-xl bg-cyan-500 py-2.5 text-xs font-bold text-slate-950"
+                >
+                  {deviceControl.tracking_enabled ? 'Pause Location Sharing' : 'Resume Location Sharing'}
+                </button>
+                <button
+                  onClick={() => updateRemoteControl({ force_ping: true }, 'Immediate Location Ping Requested')}
+                  className="w-full rounded-xl bg-blue-500/15 border border-blue-400/40 py-2.5 text-xs font-semibold text-cyan-300"
+                >
+                  Trigger Immediate GPS Ping
+                </button>
+              </div>
             </div>
           </div>
+        );
 
-        </div>
-      </div>
-    </main>
-  </div>
+      // ----------------------------------------------------------------------
+      // 5. REPORTS & ANALYTICS
+      // ----------------------------------------------------------------------
+      case 'reports':
+        return (
+          <div className="rounded-2xl bg-[#0D1627]/95 border border-sky-500/25 p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-base font-bold text-white">Telemetry Activity Analytics</h2>
+                <p className="text-xs text-slate-400">Peak Activity Window: {peakWindow}</p>
+              </div>
+              <div className="flex gap-1.5">
+                {(['24h', 'weekly', 'monthly'] as const).map((r) => (
+                  <button
+                    key={r}
+                    onClick={() => setAnalyticsRange(r)}
+                    className={`px-3 py-1 rounded-lg text-xs font-semibold ${
+                      analyticsRange === r ? 'bg-cyan-500 text-slate-950' : 'bg-[#080E1B] text-slate-300'
+                    }`}
+                  >
+                    {r.toUpperCase()}
+                  </button>
+                ))}
+              </div>
+            </div>
 
-  <!-- ==================== JAVASCRIPT LOGIC ==================== -->
-  <script>
-    // =========================================================================
-    // 1. SUPABASE CONFIGURATION (এখানে আপনার আসল SUPABASE_URL বসান)
-    // =========================================================================
-    const SUPABASE_URL = "https://kmpmwsqljcnbuuttuide.supabase.co";
-    const SUPABASE_ANON_KEY = "sb_publishable_0-6LGSWXEdOckKggatevKg_nBrBsEs3";
+            <div className="h-72">
+              {analyticsChartData.length === 0 ? (
+                <div className="h-full flex items-center justify-center text-xs text-slate-500">
+                  No telemetry records available yet.
+                </div>
+              ) : (
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={analyticsChartData}>
+                    <defs>
+                      <linearGradient id="liveArea" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#06B6D4" stopOpacity={0.5} />
+                        <stop offset="95%" stopColor="#06B6D4" stopOpacity={0} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.08)" />
+                    <XAxis dataKey="label" tick={{ fill: '#94A3B8', fontSize: 11 }} />
+                    <YAxis tick={{ fill: '#94A3B8', fontSize: 11 }} />
+                    <Tooltip contentStyle={{ backgroundColor: '#0B1324', borderColor: '#22D3EE', fontSize: '12px' }} />
+                    <Area type="monotone" dataKey="pings" stroke="#22D3EE" fillOpacity={1} fill="url(#liveArea)" />
+                  </AreaChart>
+                </ResponsiveContainer>
+              )}
+            </div>
+          </div>
+        );
 
-    const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-      auth: {
-        persistSession: true,
-        storage: window.sessionStorage
-      }
-    });
+      // ----------------------------------------------------------------------
+      // 6. GEOFENCE MANAGER
+      // ----------------------------------------------------------------------
+      case 'geofence':
+        return (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div className="lg:col-span-8 rounded-2xl bg-[#0D1627]/95 border border-sky-500/25 p-4">
+              <div className="flex items-center justify-between mb-3">
+                <h2 className="text-sm font-bold text-white">Click Map to Set Geofence Center</h2>
+                <span className="text-xs text-cyan-400">{geofences.length} Saved Areas</span>
+              </div>
+              <SatelliteMap
+                center={[Number(newGfLat) || currentCenter[0], Number(newGfLng) || currentCenter[1]]}
+                zoom={14}
+                hasDeviceData={!!latestRecord}
+                geofences={geofences}
+                heightClass="h-[440px]"
+                onMapClick={(lat, lng) => {
+                  setNewGfLat(String(lat));
+                  setNewGfLng(String(lng));
+                  triggerToast(`Selected: ${lat}, ${lng}`);
+                }}
+              />
+            </div>
 
-    let allRecords = [];
-    let activeDeviceId = null;
-    let mainMap, miniMap, mainMarker, accuracyCircle, routePolyline;
-    let analyticsChart;
-    let idleTimer;
+            <div className="lg:col-span-4 space-y-4">
+              <div className="rounded-2xl bg-[#0D1627]/95 border border-sky-500/25 p-4 space-y-3">
+                <h3 className="text-sm font-bold text-white flex items-center gap-1.5">
+                  <Plus className="w-4 h-4 text-cyan-400" /> Add Geofence Perimeter
+                </h3>
+                <input
+                  type="text"
+                  value={newGfName}
+                  onChange={(e) => setNewGfName(e.target.value)}
+                  placeholder="Area Name (e.g., Home)"
+                  className="w-full rounded-xl bg-[#080E1B] border border-slate-700 px-3 py-2 text-xs text-white"
+                />
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="text"
+                    value={newGfLat}
+                    onChange={(e) => setNewGfLat(e.target.value)}
+                    className="rounded-xl bg-[#080E1B] border border-slate-700 px-3 py-2 text-xs font-mono text-cyan-300"
+                  />
+                  <input
+                    type="text"
+                    value={newGfLng}
+                    onChange={(e) => setNewGfLng(e.target.value)}
+                    className="rounded-xl bg-[#080E1B] border border-slate-700 px-3 py-2 text-xs font-mono text-cyan-300"
+                  />
+                </div>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {[100, 200, 500, 1000].map((r) => (
+                    <button
+                      key={r}
+                      type="button"
+                      onClick={() => setNewGfRadius(r)}
+                      className={`py-1.5 rounded-lg text-xs font-semibold border ${
+                        newGfRadius === r
+                          ? 'bg-cyan-500 text-slate-950 border-cyan-400'
+                          : 'bg-[#080E1B] text-slate-300 border-slate-700'
+                      }`}
+                    >
+                      {r === 1000 ? '1km' : `${r}m`}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex items-center justify-between text-xs text-slate-300">
+                  <label className="flex items-center gap-1.5">
+                    <input type="checkbox" checked={newGfEntry} onChange={(e) => setNewGfEntry(e.target.checked)} />
+                    Entry Alert
+                  </label>
+                  <label className="flex items-center gap-1.5">
+                    <input type="checkbox" checked={newGfExit} onChange={(e) => setNewGfExit(e.target.checked)} />
+                    Exit Alert
+                  </label>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!newGfName.trim()) {
+                      triggerToast('Enter an area name first.');
+                      return;
+                    }
+                    setGeofences((prev) => [
+                      ...prev,
+                      {
+                        id: `GF-${Date.now()}`,
+                        name: newGfName.trim(),
+                        lat: Number(newGfLat),
+                        lng: Number(newGfLng),
+                        radius: newGfRadius,
+                        notifyEntry: newGfEntry,
+                        notifyExit: newGfExit,
+                        color: '#22D3EE',
+                      },
+                    ]);
+                    setNewGfName('');
+                    triggerToast('Geofence area saved.');
+                  }}
+                  className="w-full rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 py-2 text-xs font-bold text-slate-950"
+                >
+                  Save Area
+                </button>
+              </div>
 
-    // =========================================================================
-    // 2. AUTHENTICATION & 5-MINUTE IDLE AUTO-LOCK
-    // =========================================================================
-    async function checkSession() {
-      const { data: { session } } = await supabaseClient.auth.getSession();
-      if (session) {
-        unlockDashboard(session.user.email);
-      }
-    }
+              <div className="rounded-2xl bg-[#0D1627]/95 border border-sky-500/25 p-4 space-y-2">
+                <h4 className="text-xs font-bold text-slate-400 uppercase">Active Geofences</h4>
+                {geofences.length === 0 ? (
+                  <p className="text-xs text-slate-500">No geofences configured yet.</p>
+                ) : (
+                  geofences.map((gf) => (
+                    <div
+                      key={gf.id}
+                      className="flex items-center justify-between rounded-xl bg-[#080E1B] border border-slate-800 p-2.5 text-xs"
+                    >
+                      <div>
+                        <div className="font-bold text-white">{gf.name}</div>
+                        <div className="text-[10px] text-slate-400">{gf.radius}m radius</div>
+                      </div>
+                      <button
+                        onClick={() => setGeofences((prev) => prev.filter((item) => item.id !== gf.id))}
+                        className="text-rose-400 p-1"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        );
 
-    document.getElementById("login-form").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const email = document.getElementById("admin-email").value.trim();
-      const password = document.getElementById("admin-password").value;
-      const errBox = document.getElementById("login-error");
-      const btn = document.getElementById("login-btn");
+      // ----------------------------------------------------------------------
+      // 7. VISIT ANALYTICS
+      // ----------------------------------------------------------------------
+      case 'visits':
+        return (
+          <div className="rounded-2xl bg-[#0D1627]/95 border border-sky-500/25 p-5 space-y-4">
+            <h2 className="text-base font-bold text-white">Frequent Coordinates & Dwell Clusters</h2>
+            {clusteredVisits.length === 0 ? (
+              <div className="py-12 text-center text-xs text-slate-500">
+                Not enough telemetry points yet to compute visit frequency clusters.
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {clusteredVisits.map((c, idx) => (
+                  <div
+                    key={`${c.lat}-${c.lng}`}
+                    className="flex items-center justify-between rounded-xl bg-[#080E1B] border border-slate-800 px-4 py-3 text-xs"
+                  >
+                    <div className="flex items-center gap-3">
+                      <span className="w-6 h-6 rounded-lg bg-cyan-500/20 text-cyan-400 font-bold flex items-center justify-center">
+                        #{idx + 1}
+                      </span>
+                      <span className="font-semibold text-white">{c.name}</span>
+                    </div>
+                    <span className="font-bold text-cyan-300">{c.count} recorded pings</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        );
 
-      errBox.classList.add("hidden");
-      btn.innerText = "Verifying Credentials...";
+      // ----------------------------------------------------------------------
+      // 8. SYNC MONITOR
+      // ----------------------------------------------------------------------
+      case 'sync':
+        return (
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+              <div className="rounded-2xl bg-[#0D1627]/95 border border-emerald-500/30 p-4">
+                <div className="text-xs text-slate-400">Loaded Cloud Records</div>
+                <div className="text-2xl font-bold text-emerald-400 mt-1">{locations.length}</div>
+              </div>
+              <div className="rounded-2xl bg-[#0D1627]/95 border border-cyan-500/30 p-4">
+                <div className="text-xs text-slate-400">Realtime Stream</div>
+                <div className="text-xl font-bold text-cyan-400 mt-1">
+                  {realtimeConnected ? 'Subscribed' : 'Connecting'}
+                </div>
+              </div>
+              <div className="rounded-2xl bg-[#0D1627]/95 border border-blue-500/30 p-4">
+                <div className="text-xs text-slate-400">Last Sync Check</div>
+                <div className="text-lg font-bold text-white mt-1">{lastSyncClock}</div>
+              </div>
+              <div className="rounded-2xl bg-[#0D1627]/95 border border-purple-500/30 p-4">
+                <div className="text-xs text-slate-400">Paired Devices</div>
+                <div className="text-2xl font-bold text-purple-300 mt-1">{uniqueDevices.length}</div>
+              </div>
+            </div>
+            <button
+              onClick={() => {
+                fetchLocations();
+                triggerToast('Queried latest rows from Supabase.');
+              }}
+              className="rounded-xl bg-cyan-500 px-4 py-2 text-xs font-bold text-slate-950"
+            >
+              Refresh Supabase Stream Now
+            </button>
+          </div>
+        );
 
-      const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+      // ----------------------------------------------------------------------
+      // 9. NOTIFICATION CENTER
+      // ----------------------------------------------------------------------
+      case 'notifications':
+        return (
+          <div className="rounded-2xl bg-[#0D1627]/95 border border-sky-500/25 p-5 space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-bold text-white">Real-Time Geofence & Telemetry Alerts</h2>
+              {notifications.length > 0 && (
+                <button
+                  onClick={() => setNotifications((prev) => prev.map((n) => ({ ...n, read: true })))}
+                  className="rounded-xl bg-cyan-500/15 border border-cyan-400/30 px-3 py-1.5 text-xs text-cyan-300"
+                >
+                  Mark All Read
+                </button>
+              )}
+            </div>
+            {notifications.length === 0 ? (
+              <div className="py-10 text-center text-xs text-slate-500">
+                No geofence entry/exit alerts triggered yet. Create a perimeter in Geofence Manager to receive live alerts.
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {notifications.map((n) => (
+                  <div
+                    key={n.id}
+                    className="rounded-xl bg-[#080E1B] border border-cyan-500/30 p-3.5 text-xs"
+                  >
+                    <div className="flex justify-between text-[11px] text-cyan-400 font-bold">
+                      <span>{n.type}</span>
+                      <span className="text-slate-400 font-normal">{n.timestamp}</span>
+                    </div>
+                    <div className="text-white font-semibold mt-1">{n.message}</div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        );
 
-      if (error) {
-        errBox.innerText = "Access Denied: " + error.message;
-        errBox.classList.remove("hidden");
-        btn.innerHTML = '<i class="fa-solid fa-shield-halved mr-2"></i> Authenticate & Enter CRM';
-      } else {
-        unlockDashboard(data.user.email);
-      }
-    });
-
-    function unlockDashboard(email) {
-      document.getElementById("login-screen").classList.add("hidden");
-      document.getElementById("dashboard-app").classList.remove("hidden");
-      document.getElementById("logged-user-email").innerText = email;
-      initMaps();
-      initChart();
-      fetchLatestLocations();
-      subscribeRealtime();
-      resetIdleTimer();
-    }
-
-    async function logoutAdmin() {
-      await supabaseClient.auth.signOut();
-      location.reload();
-    }
-
-    function resetIdleTimer() {
-      clearTimeout(idleTimer);
-      idleTimer = setTimeout(() => {
-        alert("Session locked due to 5 minutes of inactivity.");
-        logoutAdmin();
-      }, 5 * 60 * 1000);
-    }
-    ["mousemove", "keydown", "click"].forEach(evt => document.addEventListener(evt, resetIdleTimer));
-
-    // =========================================================================
-    // 3. LIVE BD CLOCK
-    // =========================================================================
-    setInterval(() => {
-      const now = new Date().toLocaleString("en-GB", {
-        timeZone: "Asia/Dhaka",
-        day: "2-digit", month: "short", year: "numeric",
-        hour: "2-digit", minute: "2-digit", second: "2-digit"
-      });
-      document.getElementById("bd-clock").innerText = now + " (BD Time)";
-    }, 1000);
-
-    // =========================================================================
-    // 4. INITIALIZE SATELLITE MAPS & CHART
-    // =========================================================================
-    function initMaps() {
-      if (mainMap) return;
-      const defaultCenter = [23.8103, 90.4125];
-
-      mainMap = L.map("live-map").setView(defaultCenter, 14);
-      L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
-        attribution: "Tiles &copy; Esri"
-      }).addTo(mainMap);
-
-      const pulseIcon = L.divIcon({ className: "orbit-pulse-marker", iconSize: [22, 22] });
-      mainMarker = L.marker(defaultCenter, { icon: pulseIcon }).addTo(mainMap);
-      accuracyCircle = L.circle(defaultCenter, {
-        radius: 20, color: "#22D3EE", fillColor: "#06B6D4", fillOpacity: 0.18
-      }).addTo(mainMap);
-
-      miniMap = L.map("route-mini-map", { zoomControl: false }).setView(defaultCenter, 13);
-      L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}").addTo(miniMap);
-      routePolyline = L.polyline([], { color: "#22D3EE", weight: 4 }).addTo(miniMap);
-    }
-
-    function initChart() {
-      if (analyticsChart) return;
-      const ctx = document.getElementById("analytics-chart").getContext("2d");
-      analyticsChart = new Chart(ctx, {
-        type: "bar",
-        data: {
-          labels: ["12AM", "4AM", "8AM", "12PM", "4PM", "8PM"],
-          datasets: [{
-            label: "GPS Pings",
-            data: [2, 4, 9, 14, 8, 11],
-            backgroundColor: "#06B6D4",
-            borderRadius: 6
-          }]
-        },
-        options: {
-          responsive: true,
-          maintainAspectRatio: false,
-          plugins: { legend: { display: false } },
-          scales: {
-            x: { ticks: { color: "#94A3B8", font: { size: 10 } }, grid: { display: false } },
-            y: { ticks: { color: "#94A3B8", font: { size: 10 } }, grid: { color: "rgba(255,255,255,0.05)" } }
-          }
-        }
-      });
-    }
-
-    // =========================================================================
-    // 5. REMOTE DEVICE CONTROLS (SUPABASE `device_controls` REALTIME SYNC)
-    // =========================================================================
-    async function loadDeviceControlState(deviceId) {
-      if (!deviceId) return;
-      const { data, error } = await supabaseClient
-        .from("device_controls")
-        .select("*")
-        .eq("device_id", deviceId)
-        .maybeSingle();
-
-      if (!error && data) {
-        document.getElementById("ctrl-tracking-enabled").checked = data.tracking_enabled;
-        document.getElementById("ctrl-tracking-mode").value = data.tracking_mode || "AUTO";
-        document.getElementById("tracking-toggle-sub").innerText = data.tracking_enabled ? "Active • Streaming GPS" : "Paused by Admin";
-      }
-    }
-
-    async function sendRemoteControlUpdate() {
-      if (!activeDeviceId) {
-        showControlFeedback("No device selected!", true);
-        return;
-      }
-
-      const trackingEnabled = document.getElementById("ctrl-tracking-enabled").checked;
-      const trackingMode = document.getElementById("ctrl-tracking-mode").value;
-
-      document.getElementById("tracking-toggle-sub").innerText = trackingEnabled ? "Active • Streaming GPS" : "Paused by Admin";
-
-      const { error } = await supabaseClient
-        .from("device_controls")
-        .upsert({
-          device_id: activeDeviceId,
-          tracking_enabled: trackingEnabled,
-          tracking_mode: trackingMode,
-          updated_at: new Date().toISOString()
-        }, { onConflict: "device_id" });
-
-      if (error) {
-        showControlFeedback("Failed: " + error.message, true);
-      } else {
-        showControlFeedback(`Updated (${trackingEnabled ? "ON" : "OFF"} • ${trackingMode})`, false);
-      }
-    }
-
-    async function triggerForcePing() {
-      if (!activeDeviceId) {
-        showControlFeedback("No device selected!", true);
-        return;
-      }
-
-      const btn = document.getElementById("ctrl-ping-btn");
-      btn.disabled = true;
-      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span>Sending Ping Command...</span>';
-
-      const trackingEnabled = document.getElementById("ctrl-tracking-enabled").checked;
-      const trackingMode = document.getElementById("ctrl-tracking-mode").value;
-
-      const { error } = await supabaseClient
-        .from("device_controls")
-        .upsert({
-          device_id: activeDeviceId,
-          tracking_enabled: trackingEnabled,
-          tracking_mode: trackingMode,
-          force_ping: true,
-          updated_at: new Date().toISOString()
-        }, { onConflict: "device_id" });
-
-      btn.disabled = false;
-      btn.innerHTML = '<i class="fa-solid fa-satellite"></i> <span>Ping Location Now</span>';
-
-      if (error) {
-        showControlFeedback("Error: " + error.message, true);
-      } else {
-        showControlFeedback("Ping command sent to device!", false);
-      }
-    }
-
-    function showControlFeedback(msg, isError) {
-      const el = document.getElementById("control-feedback");
-      el.classList.remove("hidden", "text-emerald-400", "text-rose-400");
-      el.classList.add(isError ? "text-rose-400" : "text-emerald-400");
-      el.innerHTML = `<i class="fa-solid ${isError ? "fa-circle-exclamation" : "fa-check-circle"}"></i> ${msg}`;
-      setTimeout(() => el.classList.add("hidden"), 3500);
-    }
-
-    // =========================================================================
-    // 6. FETCH & REALTIME STREAM FROM SUPABASE
-    // =========================================================================
-    async function fetchLatestLocations() {
-      const { data, error } = await supabaseClient
-        .from("device_locations")
-        .select("*")
-        .order("recorded_at", { ascending: false })
-        .limit(100);
-
-      if (!error && data) {
-        allRecords = data;
-        populateDeviceDropdown(data);
-        renderDashboard();
-      }
-    }
-
-    function subscribeRealtime() {
-      // 1. Listen for new GPS pings
-      supabaseClient
-        .channel("orbit_crm_realtime")
-        .on("postgres_changes", { event: "INSERT", schema: "public", table: "device_locations" }, (payload) => {
-          allRecords.unshift(payload.new);
-          populateDeviceDropdown(allRecords);
-          renderDashboard();
-        })
-        .on("postgres_changes", { event: "*", schema: "public", table: "device_controls" }, (payload) => {
-          if (payload.new && payload.new.device_id === activeDeviceId) {
-            document.getElementById("ctrl-tracking-enabled").checked = payload.new.tracking_enabled;
-            document.getElementById("ctrl-tracking-mode").value = payload.new.tracking_mode || "AUTO";
-          }
-        })
-        .subscribe();
-    }
-
-    function populateDeviceDropdown(records) {
-      const select = document.getElementById("device-selector");
-      const currentVal = select.value;
-      const uniqueDevices = new Map();
-      records.forEach(r => {
-        if (!uniqueDevices.has(r.device_id)) {
-          uniqueDevices.set(r.device_id, r.device_name || r.device_id);
-        }
-      });
-
-      select.innerHTML = '<option value="ALL">All Paired Devices (' + uniqueDevices.size + ')</option>';
-      uniqueDevices.forEach((name, id) => {
-        const opt = document.createElement("option");
-        opt.value = id;
-        opt.innerText = `${name} (${id})`;
-        select.appendChild(opt);
-      });
-      if ([...uniqueDevices.keys()].includes(currentVal)) select.value = currentVal;
-    }
-
-    function onDeviceSelected() {
-      renderDashboard();
-    }
-
-    function renderDashboard() {
-      const selectedId = document.getElementById("device-selector").value;
-      const filtered = selectedId === "ALL" ? allRecords : allRecords.filter(r => r.device_id === selectedId);
-      if (filtered.length === 0) return;
-
-      const latest = filtered[0];
-
-      // Update activeDeviceId & load its remote control state if changed
-      if (activeDeviceId !== latest.device_id) {
-        activeDeviceId = latest.device_id;
-        loadDeviceControlState(activeDeviceId);
-      }
-
-      const uniqueIds = [...new Set(allRecords.map(r => r.device_id))];
-      const isRecent = (Date.now() - Number(latest.recorded_at)) < 5 * 60 * 1000;
-
-      // Update Top KPI Cards
-      document.getElementById("stat-total-devices").innerText = uniqueIds.length;
-      document.getElementById("stat-online-devices").innerText = isRecent ? 1 : 0;
-      document.getElementById("stat-offline-devices").innerText = isRecent ? 0 : 1;
-      document.getElementById("stat-gps-active").innerText = isRecent ? "Yes" : "Idle";
-      document.getElementById("stat-battery").innerText = (latest.battery_percent ?? 0) + "%";
-      document.getElementById("stat-battery-bar").style.width = (latest.battery_percent ?? 0) + "%";
-
-      const minsAgo = Math.max(0, Math.floor((Date.now() - Number(latest.recorded_at)) / 60000));
-      document.getElementById("stat-last-update").innerText = minsAgo === 0 ? "Just now" : `${minsAgo} min ago`;
-
-      // Update Device Details Card
-      document.getElementById("detail-device-name").innerText = latest.device_name || "ORBIT Phone";
-      document.getElementById("detail-device-id").innerText = "ID: " + latest.device_id;
-      document.getElementById("detail-coords").innerText = `${latest.latitude.toFixed(5)}, ${latest.longitude.toFixed(5)}`;
-      document.getElementById("detail-accuracy").innerText = `±${Math.round(latest.accuracy_meters || 5)} m`;
-      document.getElementById("detail-last-sync").innerText = new Date(Number(latest.recorded_at)).toLocaleTimeString("en-US", { timeZone: "Asia/Dhaka" });
-      document.getElementById("open-google-maps-btn").href = `https://www.google.com/maps?q=${latest.latitude},${latest.longitude}`;
-
-      // Update Live Map
-      const latLng = [latest.latitude, latest.longitude];
-      mainMap.setView(latLng, 16);
-      mainMarker.setLatLng(latLng).bindPopup(`
-        <b>${latest.device_name || latest.device_id}</b><br/>
-        Lat: ${latest.latitude.toFixed(5)}, Lng: ${latest.longitude.toFixed(5)}<br/>
-        Accuracy: ${Math.round(latest.accuracy_meters || 5)}m
-      `).openPopup();
-      accuracyCircle.setLatLng(latLng).setRadius(latest.accuracy_meters || 15);
-
-      // Update Route Mini-Map
-      const pathCoords = filtered.slice(0, 25).map(r => [r.latitude, r.longitude]);
-      routePolyline.setLatLngs(pathCoords);
-      if (pathCoords.length > 0) miniMap.fitBounds(routePolyline.getBounds(), { padding: [20, 20] });
-
-      // Update Recent Activity List
-      const activityHtml = filtered.slice(0, 8).map(item => {
-        const t = new Date(Number(item.recorded_at)).toLocaleTimeString("en-US", { timeZone: "Asia/Dhaka" });
-        return `
-          <div class="flex items-start gap-2.5 border-l-2 border-cyan-400 pl-3 py-0.5">
+      // ----------------------------------------------------------------------
+      // 10. SETTINGS
+      // ----------------------------------------------------------------------
+      case 'settings':
+        return (
+          <div className="max-w-2xl rounded-2xl bg-[#0D1627]/95 border border-sky-500/25 p-5 space-y-4">
+            <h2 className="text-base font-bold text-white flex items-center gap-2">
+              <Database className="w-4 h-4 text-cyan-400" /> Supabase & Security Configuration
+            </h2>
             <div>
-              <p class="font-semibold text-slate-200">Location Updated (${item.device_name || item.device_id})</p>
-              <p class="text-[11px] text-slate-400">${t} • ${item.latitude.toFixed(4)}, ${item.longitude.toFixed(4)}</p>
+              <label className="block text-xs text-slate-400 mb-1">Supabase Project URL</label>
+              <input
+                type="url"
+                value={supabaseUrl}
+                onChange={(e) => setSupabaseUrl(e.target.value)}
+                className="w-full rounded-xl bg-[#080E1B] border border-slate-700 px-3 py-2 text-xs font-mono text-cyan-300"
+              />
+            </div>
+            <div>
+              <label className="block text-xs text-slate-400 mb-1">Inactivity Auto-Lock (Minutes)</label>
+              <select
+                value={autoLockMinutes}
+                onChange={(e) => setAutoLockMinutes(Number(e.target.value))}
+                className="rounded-xl bg-[#080E1B] border border-slate-700 px-3 py-2 text-xs text-white"
+              >
+                <option value={5}>5 Minutes</option>
+                <option value={15}>15 Minutes</option>
+                <option value={30}>30 Minutes</option>
+              </select>
+            </div>
+            <button
+              onClick={() => {
+                localStorage.setItem('orbit_supabase_url', supabaseUrl.trim());
+                triggerToast('Configuration saved.');
+              }}
+              className="rounded-xl bg-cyan-500 px-4 py-2 text-xs font-bold text-slate-950"
+            >
+              Save Settings
+            </button>
+          </div>
+        );
+
+      // ----------------------------------------------------------------------
+      // 11. ADMIN PROFILE
+      // ----------------------------------------------------------------------
+      case 'profile':
+        return (
+          <div className="max-w-xl rounded-2xl bg-[#0D1627]/95 border border-sky-500/25 p-6 space-y-4">
+            <div className="flex items-center gap-4">
+              <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center text-xl font-bold text-slate-950">
+                A
+              </div>
+              <div>
+                <h2 className="text-base font-bold text-white">Super Admin</h2>
+                <p className="text-xs font-mono text-cyan-400">{sessionUser?.email}</p>
+              </div>
+            </div>
+            <button
+              onClick={handleLogout}
+              className="rounded-xl bg-rose-500/15 border border-rose-500/40 px-4 py-2 text-xs font-semibold text-rose-300 hover:bg-rose-500 hover:text-white transition flex items-center gap-2"
+            >
+              <LogOut className="w-4 h-4" /> Sign Out of CRM
+            </button>
+          </div>
+        );
+    }
+  };
+
+  // ============================================================================
+  // MAIN SHELL (FIXED 100VH VIEWPORT ON DESKTOP — NO SCROLLING ON OVERVIEW)
+  // ============================================================================
+  return (
+    <div className="h-screen overflow-hidden bg-[#050912] text-slate-100 flex font-sans">
+      {toastMessage && (
+        <div className="fixed bottom-4 right-4 z-50 rounded-xl bg-[#0D1627] border border-cyan-400/50 px-3.5 py-2.5 text-xs font-medium text-cyan-200 shadow-2xl flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+          <span>{toastMessage}</span>
+        </div>
+      )}
+
+      {mobileMenuOpen && (
+        <div onClick={() => setMobileMenuOpen(false)} className="fixed inset-0 z-30 bg-black/70 lg:hidden" />
+      )}
+
+      {/* LEFT SIDEBAR */}
+      <aside
+        className={`fixed lg:static inset-y-0 left-0 z-40 w-60 bg-[#080E1C] border-r border-sky-500/20 flex flex-col justify-between p-3 transition-transform duration-200 shrink-0 ${
+          mobileMenuOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'
+        }`}
+      >
+        <div className="min-h-0 flex flex-col">
+          <div className="flex items-center justify-between px-1.5 py-1.5 mb-3 shrink-0">
+            <div className="flex items-center gap-2.5">
+              <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-cyan-500/25 to-blue-600/25 border border-cyan-400/40 flex items-center justify-center text-cyan-400">
+                <Radar className="w-5 h-5" />
+              </div>
+              <div>
+                <div className="text-sm font-bold text-white leading-none">
+                  ORBIT <span className="font-normal text-cyan-300">Intelligence</span>
+                </div>
+                <div className="text-[10px] text-slate-400 mt-0.5">Location Intelligence CRM</div>
+              </div>
+            </div>
+            <button onClick={() => setMobileMenuOpen(false)} className="lg:hidden text-slate-400">
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <nav className="space-y-0.5 overflow-y-auto pr-0.5">
+            {navItems.map((item) => {
+              const active = activePage === item.id;
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => {
+                    setActivePage(item.id);
+                    setMobileMenuOpen(false);
+                  }}
+                  className={`w-full flex items-center justify-between px-2.5 py-2 rounded-lg text-xs font-medium transition ${
+                    active
+                      ? 'bg-gradient-to-r from-blue-600/35 to-cyan-500/15 border-l-2 border-cyan-400 text-white'
+                      : 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/40'
+                  }`}
+                >
+                  <span className="flex items-center gap-2.5">
+                    <span className={active ? 'text-cyan-400' : 'text-slate-400'}>{item.icon}</span>
+                    <span>{item.label}</span>
+                  </span>
+                  {item.badge !== undefined && item.badge > 0 && (
+                    <span className="rounded-full bg-rose-500 px-1.5 py-0.2 text-[10px] font-bold text-white">
+                      {item.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+
+        <div className="mt-2 rounded-xl bg-[#0C1526] border border-emerald-500/25 p-2.5 space-y-1 shrink-0">
+          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-400">
+            <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+            <span>System Status: Online</span>
+          </div>
+          <div className="text-[10px] font-mono text-slate-300">{bdDateTime}</div>
+        </div>
+      </aside>
+
+      {/* RIGHT WORKSPACE */}
+      <div className="flex-1 flex flex-col min-w-0 h-screen overflow-hidden">
+        <header className="h-12 bg-[#080E1C]/90 backdrop-blur border-b border-sky-500/20 px-4 flex items-center justify-between shrink-0">
+          <div className="flex items-center gap-2.5">
+            <button
+              onClick={() => setMobileMenuOpen(true)}
+              className="lg:hidden p-1.5 rounded-lg bg-slate-900 border border-slate-700 text-slate-300"
+            >
+              <Menu className="w-4 h-4" />
+            </button>
+            <h1 className="text-sm font-bold text-white">{pageTitles[activePage]}</h1>
+            <span className="hidden sm:inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 px-2.5 py-0.5 text-[10px] text-emerald-400">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              Track • Monitor • Secure
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2.5">
+            {uniqueDevices.length > 0 && (
+              <select
+                value={selectedDeviceId}
+                onChange={(e) => setSelectedDeviceId(e.target.value)}
+                className="rounded-lg bg-[#0D1627] border border-sky-500/30 px-2.5 py-1 text-[11px] text-cyan-300 focus:outline-none"
+              >
+                {uniqueDevices.map((d) => (
+                  <option key={d.device_id} value={d.device_id}>
+                    {d.device_name || d.device_id}
+                  </option>
+                ))}
+              </select>
+            )}
+
+            <button
+              onClick={() => fetchLocations()}
+              title="Sync Now"
+              className="p-1.5 rounded-lg bg-[#0D1627] border border-sky-500/20 text-slate-300 hover:text-cyan-400"
+            >
+              <RefreshCw className="w-3.5 h-3.5" />
+            </button>
+
+            <button
+              onClick={() => setActivePage('notifications')}
+              className="relative p-1.5 rounded-lg bg-[#0D1627] border border-sky-500/20 text-slate-300 hover:text-cyan-400"
+            >
+              <Bell className="w-3.5 h-3.5" />
+              {unreadCount > 0 && (
+                <span className="absolute -top-1 -right-1 w-3.5 h-3.5 rounded-full bg-rose-500 text-[9px] font-bold text-white flex items-center justify-center">
+                  {unreadCount}
+                </span>
+              )}
+            </button>
+
+            <div className="relative">
+              <button
+                onClick={() => setProfileMenuOpen(!profileMenuOpen)}
+                className="flex items-center gap-2 rounded-lg bg-[#0D1627] border border-sky-500/20 px-2 py-1"
+              >
+                <div className="w-6 h-6 rounded-full bg-gradient-to-br from-blue-500 to-cyan-500 flex items-center justify-center text-[11px] font-bold text-slate-950">
+                  A
+                </div>
+                <span className="hidden md:inline text-xs font-semibold text-white">Admin</span>
+                <ChevronDown className="w-3 h-3 text-slate-400" />
+              </button>
+
+              {profileMenuOpen && (
+                <div className="absolute right-0 mt-1.5 w-44 rounded-xl bg-[#0D1627] border border-sky-500/30 shadow-2xl py-1 z-50 text-xs">
+                  <button
+                    onClick={() => {
+                      setActivePage('profile');
+                      setProfileMenuOpen(false);
+                    }}
+                    className="w-full text-left px-3 py-1.5 text-slate-200 hover:bg-slate-800"
+                  >
+                    Admin Profile
+                  </button>
+                  <button
+                    onClick={() => {
+                      setActivePage('settings');
+                      setProfileMenuOpen(false);
+                    }}
+                    className="w-full text-left px-3 py-1.5 text-slate-200 hover:bg-slate-800"
+                  >
+                    Settings
+                  </button>
+                  <button
+                    onClick={() => {
+                      setProfileMenuOpen(false);
+                      handleLogout();
+                    }}
+                    className="w-full text-left px-3 py-1.5 text-rose-400 hover:bg-rose-500/10"
+                  >
+                    Sign Out
+                  </button>
+                </div>
+              )}
             </div>
           </div>
-        `;
-      }).join("");
-      document.getElementById("recent-activity-list").innerHTML = activityHtml;
-    }
+        </header>
 
-    setInterval(fetchLatestLocations, 30000);
-    checkSession();
-  </script>
-</body>
-</html>
+        <main className={`flex-1 p-3 min-h-0 ${activePage === 'overview' ? 'overflow-hidden' : 'overflow-y-auto'}`}>
+          {renderPageContent()}
+        </main>
+      </div>
+    </div>
+  );
+}

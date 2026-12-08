@@ -589,5 +589,133 @@
   observer.observe(document.body, { childList: true, subtree: true });
 })();
 </script>
+  <script>
+(function () {
+  function injectGeofenceSearch() {
+    if (document.getElementById("orbit-geo-search-box")) return;
+
+    const geoMapEl = document.getElementById("geofence-map");
+    if (!geoMapEl || !geoMapEl.parentElement) return;
+
+    const searchWrapper = document.createElement("div");
+    searchWrapper.id = "orbit-geo-search-box";
+    searchWrapper.style.cssText =
+      "display:flex;gap:8px;margin-bottom:10px;align-items:center;flex-wrap:wrap;";
+
+    searchWrapper.innerHTML = `
+      <input type="text" id="orbit-geo-search-input"
+        placeholder="Search place or paste Lat, Lng (e.g. Barishal or 22.7010, 90.3535)..."
+        style="flex:1;min-width:200px;background:#081224;border:1px solid rgba(34,211,238,0.35);border-radius:10px;padding:8px 12px;font-size:12px;color:#e2e8f0;outline:none;" />
+      <button type="button" id="orbit-geo-search-btn"
+        style="background:linear-gradient(90deg,#06b6d4,#2563eb);color:#040811;font-weight:700;font-size:12px;padding:8px 14px;border-radius:10px;border:none;cursor:pointer;">
+        Search Location
+      </button>
+      <span id="orbit-geo-search-status" style="font-size:11px;color:#38bdf8;width:100%;display:none;"></span>
+    `;
+
+    geoMapEl.parentElement.insertBefore(searchWrapper, geoMapEl);
+
+    const inputEl = document.getElementById("orbit-geo-search-input");
+    const btnEl = document.getElementById("orbit-geo-search-btn");
+    const statusEl = document.getElementById("orbit-geo-search-status");
+
+    function applyCoordinatesToMap(lat, lng, label) {
+      // Leaflet ম্যাপ ইনস্ট্যান্স খুঁজে বের করে পজিশন আপডেট করা
+      const leafletContainer = geoMapEl;
+      let mapInstance = null;
+
+      for (const key in window) {
+        try {
+          const val = window[key];
+          if (val && typeof val.setView === "function" && typeof val.getContainer === "function") {
+            if (val.getContainer() === leafletContainer) {
+              mapInstance = val;
+              break;
+            }
+          }
+        } catch (e) {}
+      }
+
+      const fixedLat = Number(lat.toFixed(5));
+      const fixedLng = Number(lng.toFixed(5));
+
+      if (mapInstance) {
+        mapInstance.setView([fixedLat, fixedLng], 16);
+        // ম্যাপে ক্লিক ইভেন্ট ট্রিগার করা যাতে существующий মার্কার ও সার্কেল আপডেট হয়
+        mapInstance.fire("click", {
+          latlng: L.latLng(fixedLat, fixedLng)
+        });
+      }
+
+      const coordDisplay = document.getElementById("geo-selected-coords");
+      if (coordDisplay) {
+        coordDisplay.textContent = `Lat: ${fixedLat}, Lng: ${fixedLng}`;
+      }
+
+      statusEl.style.display = "block";
+      statusEl.style.color = "#34d399";
+      statusEl.textContent = `Selected: ${label} (${fixedLat}, ${fixedLng})`;
+    }
+
+    async function handleSearch() {
+      const query = inputEl.value.trim();
+      if (!query) return;
+
+      statusEl.style.display = "block";
+      statusEl.style.color = "#38bdf8";
+      statusEl.textContent = "Searching location...";
+      btnEl.disabled = true;
+
+      try {
+        // সরাসরি Lat, Lng ইনপুট দিলে চেক করা
+        const coordMatch = query.match(/^(-?\d+(\.\d+)?)\s*,\s*(-?\d+(\.\d+)?)$/);
+        if (coordMatch) {
+          const lat = parseFloat(coordMatch[1]);
+          const lng = parseFloat(coordMatch[3]);
+          applyCoordinatesToMap(lat, lng, "Custom Coordinates");
+          return;
+        }
+
+        // জায়গার নাম লিখে সার্চ করলে OpenStreetMap Nominatim API ব্যবহার করা
+        const res = await fetch(
+          `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(query)}`,
+          { headers: { "Accept-Language": "en" } }
+        );
+        const results = await res.json();
+
+        if (!results || results.length === 0) {
+          statusEl.style.color = "#fb7185";
+          statusEl.textContent = "Location not found. Try a more specific area name.";
+          return;
+        }
+
+        const place = results[0];
+        applyCoordinatesToMap(
+          parseFloat(place.lat),
+          parseFloat(place.lon),
+          place.display_name.split(",").slice(0, 3).join(",")
+        );
+      } catch (err) {
+        statusEl.style.color = "#fb7185";
+        statusEl.textContent = "Search failed: " + (err.message || "Network error");
+      } finally {
+        btnEl.disabled = false;
+      }
+    }
+
+    btnEl.addEventListener("click", handleSearch);
+    inputEl.addEventListener("keydown", function (e) {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        handleSearch();
+      }
+    });
+  }
+
+  window.addEventListener("load", () => setTimeout(injectGeofenceSearch, 700));
+  const observer = new MutationObserver(injectGeofenceSearch);
+  observer.observe(document.body, { childList: true, subtree: true });
+})();
+</script>
 </body>
 </html>

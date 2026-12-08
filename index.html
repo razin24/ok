@@ -17,140 +17,138 @@
 </head>
 <body class="orbit-bg text-slate-100 antialiased">
 
-  <!-- ============ LOGIN ============ -->
-  <div id="login-screen" class="fixed inset-0 z-50 flex items-center justify-center bg-[#030712]/95 backdrop-blur-md px-4">
-    <div class="w-full max-w-md rounded-2xl hud-card p-7 sm:p-8">
-      <div class="flex items-center gap-3 border-b border-cyan-500/20 pb-4 mb-6">
-        <div class="logo-badge"><i class="fa-solid fa-location-crosshairs"></i></div>
-        <div>
-          <h1 class="text-lg font-bold tracking-wide text-white">ORBIT <span class="font-medium text-cyan-300">Intelligence</span></h1>
-          <p class="text-[11px] text-slate-400">Location Intelligence CRM</p>
-        </div>
-      </div>
-      <form id="login-form" class="space-y-4">
-        <div>
-          <label class="field-label" for="admin-email">Email</label>
-          <div class="relative"><i class="fa-regular fa-envelope field-icon"></i>
-            <input type="email" id="admin-email" required autocomplete="username" placeholder="admin@example.com" class="field-input" /></div>
-        </div>
-        <div>
-          <label class="field-label" for="admin-password">Password</label>
-          <div class="relative"><i class="fa-solid fa-lock field-icon"></i>
-            <input type="password" id="admin-password" required autocomplete="current-password" placeholder="••••••••••••" class="field-input" /></div>
-        </div>
-        <p id="login-error" class="text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-lg px-3 py-2 hidden"></p>
-        <button type="submit" id="login-btn" class="btn-primary w-full py-3">
-          <i class="fa-solid fa-shield-halved mr-2"></i> Authenticate &amp; Enter CRM
-        </button>
-      </form>
-      <p class="mt-5 pt-3 border-t border-slate-800 text-[11px] text-slate-400 flex justify-between">
-        <span><i class="fa-solid fa-shield-halved text-emerald-400 mr-1"></i> Secure session</span><span>Auto-lock: 5 min</span>
-      </p>
-    </div>
-  </div>
-
-  <!-- ============ APP ============ -->
-  <div id="dashboard-app" class="hidden app-shell">
-
-    <div id="sidebar-backdrop" class="fixed inset-0 z-30 bg-black/60 hidden lg:hidden"></div>
-
-    <!-- SIDEBAR -->
-    <aside id="sidebar" class="sidebar">
+<!-- ================= LOGIN ================= -->
+<div id="login-screen" class="fixed inset-0 z-50 flex items-center justify-center bg-[#030712]/95 backdrop-blur-md px-4">
+  <div class="w-full max-w-md hud-card p-7 sm:p-8">
+    <div class="flex items-center gap-3 border-b border-cyan-500/20 pb-4 mb-6">
+      <div class="logo-badge"><i class="fa-solid fa-location-crosshairs"></i></div>
       <div>
-        <div class="flex items-center gap-3 px-1 pb-4 mb-3 border-b border-slate-800/80">
-          <div class="logo-badge"><i class="fa-solid fa-location-crosshairs"></i></div>
-          <div>
-            <h2 class="font-bold text-sm text-white leading-tight">ORBIT <span class="font-medium text-cyan-300">Intelligence</span></h2>
-            <p class="text-[10px] text-slate-400">Location Intelligence CRM</p>
-          </div>
-        </div>
-        <nav class="flex flex-col gap-1 text-[13px]">
-          <button onclick="switchTab('overview', this)" class="nav-btn nav-active"><i class="fa-solid fa-house"></i><span>Overview</span></button>
-          <button onclick="switchTab('stops', this)" class="nav-btn text-slate-400"><i class="fa-solid fa-chart-column"></i><span>Visit Analytics</span><b id="stops-count-badge" class="pill-count ml-auto">0</b></button>
-          <button onclick="switchTab('geofence', this)" class="nav-btn text-slate-400"><i class="fa-solid fa-draw-polygon"></i><span>Geofence Manager</span></button>
-          <button onclick="switchTab('history', this)" class="nav-btn text-slate-400"><i class="fa-solid fa-clock-rotate-left"></i><span>Location History</span></button>
-          <button onclick="switchTab('alerts', this)" class="nav-btn text-slate-400"><i class="fa-regular fa-bell"></i><span>Notifications</span><b id="alert-badge" class="pill-count bg-rose-500 text-white ml-auto hidden">0</b></button>
-        </nav>
+        <h1 class="text-lg font-bold text-white">ORBIT <span class="font-medium text-cyan-300">Intelligence</span></h1>
+        <p class="text-[11px] text-slate-400">Location Intelligence CRM</p>
       </div>
-      <div class="space-y-3">
-        <div class="hud-card p-3 border-emerald-500/30">
-          <div class="flex items-center gap-2.5">
-            <i class="fa-solid fa-shield-check text-emerald-400 text-xl"></i>
-            <div><p class="text-xs font-semibold text-white">System Status</p><p class="text-[11px] text-emerald-400">All Systems Online</p></div>
-          </div>
-          <p id="bd-clock" class="mt-2 pt-2 border-t border-slate-800 text-[11px] text-slate-300 font-mono">Syncing clock...</p>
-        </div>
-        <button onclick="logoutAdmin()" class="nav-btn text-rose-400 hover:!bg-rose-500/10"><i class="fa-solid fa-power-off"></i><span>Lock &amp; Sign out</span></button>
+    </div>
+    <form id="login-form" class="space-y-4">
+      <div><label class="field-label" for="admin-email">Email</label>
+        <div class="relative"><i class="fa-regular fa-envelope field-icon"></i>
+        <input type="email" id="admin-email" required autocomplete="username" placeholder="admin@example.com" class="field-input" /></div></div>
+      <div><label class="field-label" for="admin-password">Password</label>
+        <div class="relative"><i class="fa-solid fa-lock field-icon"></i>
+        <input type="password" id="admin-password" required autocomplete="current-password" placeholder="••••••••••••" class="field-input" /></div></div>
+      <p id="login-error" class="text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-lg px-3 py-2 hidden"></p>
+      <button type="submit" id="login-btn" class="btn-primary w-full py-3"><i class="fa-solid fa-shield-halved mr-2"></i> Authenticate &amp; Enter CRM</button>
+    </form>
+    <p class="mt-5 pt-3 border-t border-slate-800 text-[11px] text-slate-400 flex justify-between">
+      <span><i class="fa-solid fa-shield-halved text-emerald-400 mr-1"></i> Secure session</span><span>Auto-lock: 5 min</span></p>
+  </div>
+</div>
+
+<!-- ================= APP ================= -->
+<div id="dashboard-app" class="hidden">
+  <div id="sidebar-backdrop" class="fixed inset-0 z-30 bg-black/60 hidden"></div>
+
+  <!-- SIDEBAR -->
+  <aside id="sidebar" class="sidebar">
+    <div>
+      <div class="flex items-center gap-3 px-1 pb-4 mb-3 border-b border-slate-800/80">
+        <div class="logo-badge"><i class="fa-solid fa-location-crosshairs"></i></div>
+        <div><h2 class="font-bold text-sm text-white leading-tight">ORBIT <span class="font-medium text-cyan-300">Intelligence</span></h2>
+          <p class="text-[10px] text-slate-400">Location Intelligence CRM</p></div>
       </div>
-    </aside>
+      <nav class="flex flex-col gap-0.5 text-[13px]">
+        <button onclick="switchTab('overview', this)" class="nav-btn nav-active"><i class="fa-solid fa-house"></i><span>Overview</span></button>
+        <button onclick="goLive(this)" class="nav-btn text-slate-400"><i class="fa-solid fa-location-dot"></i><span>Live Map</span></button>
+        <button onclick="switchTab('history', this)" class="nav-btn text-slate-400"><i class="fa-solid fa-clock-rotate-left"></i><span>Location History</span></button>
+        <button onclick="switchTab('geofence', this)" class="nav-btn text-slate-400"><i class="fa-regular fa-bookmark"></i><span>Geofence Manager</span></button>
+        <button onclick="switchTab('stops', this)" class="nav-btn text-slate-400"><i class="fa-solid fa-chart-column"></i><span>Visit Analytics</span><b id="stops-count-badge" class="pill-count ml-auto">0</b></button>
+        <button onclick="switchTab('reports', this)" class="nav-btn text-slate-400"><i class="fa-solid fa-chart-simple"></i><span>Reports &amp; Analytics</span></button>
+        <button onclick="switchTab('sync', this)" class="nav-btn text-slate-400"><i class="fa-solid fa-arrows-rotate"></i><span>Sync Monitor</span></button>
+        <button onclick="switchTab('alerts', this)" class="nav-btn text-slate-400"><i class="fa-regular fa-bell"></i><span>Notifications</span><b id="alert-badge" class="pill-count bg-rose-500 text-white ml-auto hidden">0</b></button>
+        <button onclick="switchTab('settings', this)" class="nav-btn text-slate-400"><i class="fa-solid fa-gear"></i><span>Settings</span></button>
+        <button onclick="switchTab('profile', this)" class="nav-btn text-slate-400"><i class="fa-solid fa-user"></i><span>Admin Profile</span></button>
+      </nav>
+    </div>
+    <div class="space-y-3 mt-4">
+      <div class="planet" aria-hidden="true"></div>
+      <div class="hud-card p-3 border-emerald-500/30">
+        <div class="flex items-center gap-2.5"><i class="fa-solid fa-shield-halved text-emerald-400 text-2xl"></i>
+          <div><p class="text-xs font-semibold text-white">System Status</p><p class="text-[11px] text-emerald-400">All Systems Online</p></div></div>
+        <p id="bd-clock" class="mt-2 pt-2 border-t border-slate-800 text-[11px] text-slate-300 font-mono">Syncing clock...</p>
+      </div>
+      <button onclick="logoutAdmin()" class="nav-btn text-rose-400 hover:!bg-rose-500/10"><i class="fa-solid fa-power-off"></i><span>Lock &amp; Sign out</span></button>
+    </div>
+  </aside>
 
-    <!-- MAIN -->
-    <main class="main-col">
-      <header class="topbar">
-        <button id="menu-btn" class="icon-btn lg:hidden" aria-label="Menu"><i class="fa-solid fa-bars"></i></button>
-        <span class="hidden sm:inline-flex items-center gap-2 rounded-full bg-emerald-500/10 border border-emerald-500/30 px-3 py-1 text-xs text-emerald-400 font-medium shrink-0">
-          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> System Online
-        </span>
-        <span class="hidden xl:inline text-xs text-slate-400 shrink-0">Track • Monitor • Secure</span>
-        <select id="device-selector" onchange="onDeviceSelected()" class="device-select">
-          <option value="ALL">All Paired Devices (0)</option>
-        </select>
-        <div class="ml-auto flex items-center gap-2 shrink-0">
-          <button onclick="fetchAllData()" title="Refresh data" class="icon-btn"><i class="fa-solid fa-rotate"></i></button>
-          <span class="hidden md:flex items-center gap-2 text-xs text-slate-300">
-            <span class="avatar"><i class="fa-solid fa-user"></i></span>
-            <span><span class="block font-semibold leading-tight">Admin</span><span id="logged-user-email" class="block text-[10px] text-slate-400 leading-tight max-w-[160px] truncate">--</span></span>
-          </span>
-        </div>
-      </header>
+  <!-- MAIN -->
+  <div class="main-col">
+    <header class="topbar">
+      <button id="menu-btn" class="icon-btn lg:hidden" aria-label="Menu"><i class="fa-solid fa-bars"></i></button>
+      <span class="hidden sm:inline-flex items-center gap-2 rounded-full bg-emerald-500/10 border border-emerald-500/30 px-3 py-1 text-xs text-emerald-400 font-medium shrink-0">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> System Online</span>
+      <span class="hidden xl:inline text-xs text-slate-300 shrink-0">Track • Monitor • Secure</span>
+      <select id="device-selector" onchange="onDeviceSelected()" class="device-select"><option value="ALL">All Paired Devices (0)</option></select>
+      <div class="search-box hidden md:flex"><i class="fa-solid fa-magnifying-glass text-slate-400"></i>
+        <input id="global-search" type="text" placeholder="Search devices, locations..." autocomplete="off" /></div>
+      <div class="ml-auto flex items-center gap-2 shrink-0">
+        <button onclick="fetchAllData()" title="Refresh" class="icon-btn"><i class="fa-solid fa-rotate"></i></button>
+        <button onclick="switchTab('alerts', document.querySelectorAll('.nav-btn')[7])" title="Notifications" class="icon-btn relative">
+          <i class="fa-regular fa-bell"></i><b id="bell-badge" class="bell-badge hidden">0</b></button>
+        <span class="hidden sm:flex items-center gap-2 text-xs text-slate-300">
+          <span class="avatar"><i class="fa-solid fa-user"></i></span>
+          <span><span class="block font-semibold leading-tight">Admin</span><span id="logged-user-email" class="block text-[10px] text-slate-400 leading-tight max-w-[150px] truncate">--</span></span></span>
+      </div>
+    </header>
 
-      <!-- OVERVIEW -->
-      <section id="tab-overview" class="tab-panel overview-grid">
-
+    <main class="flex-1 min-w-0">
+      <!-- ============ OVERVIEW ============ -->
+      <section id="tab-overview" class="tab-panel page-pad space-y-3">
         <div class="kpi-row">
-          <div class="kpi hud-card kpi-blue"><i class="fa-solid fa-mobile-screen"></i><div><p class="kpi-label">Total Devices</p><p id="stat-total-devices" class="kpi-val">0</p></div></div>
-          <div class="kpi hud-card kpi-green"><i class="fa-solid fa-wifi"></i><div><p class="kpi-label">Online Devices</p><p id="stat-online-devices" class="kpi-val text-emerald-400">0</p></div></div>
-          <div class="kpi hud-card kpi-red"><i class="fa-solid fa-link-slash"></i><div><p class="kpi-label">Offline Devices</p><p id="stat-offline-devices" class="kpi-val text-rose-400">0</p></div></div>
-          <div class="kpi hud-card kpi-purple"><i class="fa-solid fa-gauge-high"></i><div><p class="kpi-label">Speed</p><p id="stat-speed" class="kpi-val text-purple-300">0.0 km/h</p></div></div>
+          <div class="kpi hud-card kpi-blue"><i class="fa-solid fa-mobile-screen"></i><div><p class="kpi-label">Total Devices</p><p id="stat-total-devices" class="kpi-val">0</p><p class="kpi-sub text-cyan-300">Paired devices</p></div></div>
+          <div class="kpi hud-card kpi-green"><i class="fa-solid fa-wifi"></i><div><p class="kpi-label">Online Devices</p><p id="stat-online-devices" class="kpi-val text-emerald-400">0</p><p id="stat-online-pct" class="kpi-sub text-emerald-400">--</p></div></div>
+          <div class="kpi hud-card kpi-red"><i class="fa-solid fa-link-slash"></i><div><p class="kpi-label">Offline Devices</p><p id="stat-offline-devices" class="kpi-val text-rose-400">0</p><p id="stat-offline-pct" class="kpi-sub text-rose-400">--</p></div></div>
+          <div class="kpi hud-card kpi-purple"><i class="fa-solid fa-location-dot"></i><div><p class="kpi-label">GPS Active</p><p id="stat-gps" class="kpi-val text-purple-300">--</p><p class="kpi-sub text-slate-400">Speed: <span id="stat-speed">0.0 km/h</span></p></div></div>
           <div class="kpi hud-card kpi-teal"><i class="fa-solid fa-battery-three-quarters"></i><div class="flex-1 min-w-0"><p class="kpi-label">Battery</p><p id="stat-battery" class="kpi-val">--%</p>
             <div class="h-1.5 w-full rounded-full bg-slate-800 mt-1 overflow-hidden"><div id="stat-battery-bar" class="h-full rounded-full bg-gradient-to-r from-cyan-400 to-emerald-400 transition-all duration-500" style="width:0%"></div></div></div></div>
-          <div class="kpi hud-card kpi-amber"><i class="fa-regular fa-clock"></i><div><p class="kpi-label">Last Update</p><p id="stat-last-update" class="kpi-val text-amber-300">--</p></div></div>
+          <div class="kpi hud-card kpi-amber"><i class="fa-regular fa-clock"></i><div><p class="kpi-label">Last Update</p><p id="stat-last-update" class="kpi-val text-amber-300">--</p><p id="stat-last-time" class="kpi-sub text-slate-400">--</p></div></div>
         </div>
 
         <div class="mid-row">
-          <!-- Live map -->
-          <div class="hud-card p-3 flex flex-col min-h-[300px]">
-            <div class="flex items-center justify-between mb-2 shrink-0">
-              <div class="flex items-center gap-2"><i class="fa-solid fa-location-dot text-cyan-400"></i>
-                <h3 class="card-title">Live Location</h3>
+          <div id="live-card" class="hud-card p-3 flex flex-col">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+              <div class="flex items-center gap-2"><i class="fa-solid fa-location-dot text-cyan-400"></i><h3 class="card-title">Live Location</h3>
                 <span class="rounded-full bg-emerald-500/15 border border-emerald-500/40 px-2 py-0.5 text-[10px] text-emerald-400">Real-Time</span></div>
-              <span class="text-[11px] text-slate-400"><i class="fa-solid fa-circle text-emerald-400 text-[7px] mr-1"></i>Auto Refresh: 30s</span>
+              <span class="text-[11px] text-slate-300"><i class="fa-solid fa-circle text-emerald-400 text-[7px] mr-1"></i>Auto Refresh: 30s</span>
             </div>
-            <div class="relative flex-1 min-h-[250px] rounded-xl overflow-hidden border border-cyan-500/30">
+            <div id="map-wrap" class="map-wrap">
               <div id="live-map" class="absolute inset-0 z-10"></div>
+              <div class="map-tools">
+                <button onclick="mapLocate()" class="map-btn" title="Centre on device"><i class="fa-solid fa-crosshairs"></i></button>
+                <button onclick="mapFullscreen()" class="map-btn" title="Fullscreen"><i class="fa-solid fa-expand"></i></button>
+              </div>
             </div>
           </div>
 
-          <!-- Device details -->
-          <div class="hud-card p-3 flex flex-col gap-2.5 overflow-y-auto">
+          <div class="hud-card p-3 flex flex-col gap-2.5">
             <div class="flex items-center justify-between border-b border-slate-800 pb-2">
               <h3 class="card-title"><i class="fa-solid fa-mobile-screen text-cyan-400 mr-2"></i>Device Details</h3>
               <span id="detail-status-badge" class="rounded-full bg-slate-800 px-2 py-0.5 text-[10px] text-slate-400">Standby</span>
             </div>
-            <div class="rounded-xl bg-[#050B16] border border-cyan-500/20 p-3 space-y-2">
-              <div>
-                <h4 id="detail-device-name" class="text-base font-bold text-white">No device</h4>
-                <p id="detail-device-id" class="text-[11px] text-cyan-400/80 font-mono">ID: --</p>
-              </div>
-              <div class="grid grid-cols-2 gap-2 text-[11px] text-slate-300">
-                <div><p class="text-slate-500">Coordinates</p><p id="detail-coords" class="font-mono text-cyan-200">--</p></div>
-                <div><p class="text-slate-500">Accuracy</p><p id="detail-accuracy" class="font-mono text-emerald-400">--</p></div>
-                <div><p class="text-slate-500">Speed</p><p id="detail-speed" class="font-mono font-semibold text-white">0.0 km/h</p></div>
-                <div><p class="text-slate-500">Movement</p><span id="detail-movement-badge" class="text-[10px] text-slate-300">STILL</span></div>
+            <div class="flex gap-3">
+              <div class="phone-mock"><i class="fa-solid fa-location-dot"></i></div>
+              <div class="flex-1 min-w-0 text-[11px] text-slate-300 space-y-1.5">
+                <h4 id="detail-device-name" class="text-base font-bold text-white truncate">No device</h4>
+                <p id="detail-device-id" class="font-mono text-cyan-400/80 truncate">ID: --</p>
+                <p><i class="fa-solid fa-location-crosshairs w-4 text-slate-500"></i><span id="detail-coords" class="font-mono text-cyan-200">--</span></p>
+                <p><i class="fa-solid fa-bullseye w-4 text-slate-500"></i>Accuracy <span id="detail-accuracy" class="font-mono text-emerald-400">--</span></p>
+                <p><i class="fa-solid fa-gauge w-4 text-slate-500"></i>Speed <span id="detail-speed" class="font-mono text-white">0.0 km/h</span></p>
+                <p><i class="fa-brands fa-android w-4 text-slate-500"></i>Android: <span id="dt-android">--</span></p>
+                <p><i class="fa-solid fa-mobile w-4 text-slate-500"></i>Model: <span id="dt-model">--</span></p>
+                <p><i class="fa-solid fa-signal w-4 text-slate-500"></i>Network: <span id="dt-network">--</span></p>
+                <p><i class="fa-solid fa-shield-halved w-4 text-slate-500"></i>Location permission: <span id="dt-perm" class="text-emerald-400">--</span></p>
+                <p><i class="fa-regular fa-clock w-4 text-slate-500"></i>Last sync: <span id="dt-sync">--</span></p>
+                <span id="detail-movement-badge" class="inline-block">STILL</span>
               </div>
             </div>
-
-            <div class="flex items-center justify-between">
+            <div class="flex items-center justify-between border-t border-slate-800 pt-2">
               <span class="text-xs font-semibold text-white">Device Controls</span>
               <span id="control-feedback" class="text-[11px] text-emerald-400 hidden">Saved</span>
             </div>
@@ -167,109 +165,132 @@
               <option value="ECO">Battery saver (every 5 min)</option>
             </select>
             <button type="button" id="ctrl-ping-btn" onclick="triggerForcePing()" class="btn-ghost"><i class="fa-solid fa-satellite-dish mr-2"></i>Request Location Now</button>
-            <a id="open-google-maps-btn" href="https://www.google.com/maps" target="_blank" rel="noopener" class="btn-primary text-center py-2.5 mt-auto">View Full Details <i class="fa-solid fa-arrow-right ml-1"></i></a>
+            <a id="open-google-maps-btn" href="https://www.google.com/maps" target="_blank" rel="noopener" class="btn-outline">View Full Details <i class="fa-solid fa-arrow-right ml-1"></i></a>
           </div>
         </div>
 
         <div class="bot-row">
-          <div class="hud-card p-3 flex flex-col">
-            <h3 class="card-title mb-1"><i class="fa-solid fa-chart-column text-cyan-400 mr-2"></i>Location Analytics (24h)</h3>
-            <div class="flex-1 min-h-[110px] relative"><canvas id="analytics-chart"></canvas></div>
-          </div>
-          <div class="hud-card p-3 flex flex-col">
+          <div class="hud-card p-3 flex flex-col bot-card">
             <div class="flex items-center justify-between mb-1">
-              <h3 class="card-title"><i class="fa-solid fa-hourglass-half text-amber-400 mr-2"></i>Stay-Time Stops</h3>
-              <button onclick="switchTab('stops')" class="text-[11px] text-cyan-400 hover:underline">View All →</button>
-            </div>
-            <div id="overview-stops-list" class="flex-1 overflow-y-auto space-y-1.5 text-[11px] pr-1"><p class="text-slate-500">Looking for 10+ min stops...</p></div>
+              <h3 class="card-title"><i class="fa-solid fa-chart-column text-cyan-400 mr-2"></i>Location Analytics (24 Hours)</h3>
+              <span id="peak-label" class="text-[10px] text-slate-400">Peak: --</span></div>
+            <div class="chart-wrap"><canvas id="analytics-chart"></canvas></div>
           </div>
-          <div class="hud-card p-3 flex flex-col">
-            <h3 class="card-title mb-1"><i class="fa-solid fa-wave-square text-emerald-400 mr-2"></i>Recent Activity</h3>
-            <div id="recent-activity-list" class="flex-1 overflow-y-auto space-y-1.5 text-[11px] pr-1"><p class="text-slate-500">Waiting for data...</p></div>
+          <div class="hud-card p-3 flex flex-col bot-card">
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="card-title"><i class="fa-solid fa-route text-cyan-400 mr-2"></i>Movement Route (Last 24h)</h3>
+              <button onclick="goLive(document.querySelectorAll('.nav-btn')[1])" class="chip-btn">View Full Map →</button></div>
+            <div class="route-wrap"><div id="route-map" class="absolute inset-0"></div></div>
+          </div>
+          <div class="hud-card p-3 flex flex-col bot-card md:col-span-2 xl:col-span-1">
+            <div class="flex items-center justify-between mb-2">
+              <h3 class="card-title"><i class="fa-solid fa-bolt text-cyan-400 mr-2"></i>Recent Activity</h3>
+              <button onclick="switchTab('history', document.querySelectorAll('.nav-btn')[2])" class="chip-btn">View All →</button></div>
+            <div id="recent-activity-list" class="timeline flex-1 overflow-y-auto pr-1"><p class="text-slate-500 text-xs">Waiting for data...</p></div>
           </div>
         </div>
+        <div id="overview-stops-list" class="hidden"></div>
       </section>
 
-      <!-- VISIT ANALYTICS -->
+      <!-- ============ VISIT ANALYTICS ============ -->
       <section id="tab-stops" class="tab-panel hidden page-pad">
         <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3 mb-3">
-          <div><h3 class="page-title"><i class="fa-solid fa-hourglass-half text-amber-400 mr-2"></i>Visit Analytics</h3>
+          <div><h3 class="page-title"><i class="fa-solid fa-chart-column text-amber-400 mr-2"></i>Visit Analytics</h3>
             <p class="text-xs text-slate-400">Places where the device stayed within 30 m for 10 minutes or more.</p></div>
           <span id="total-stops-summary" class="rounded-lg bg-amber-500/15 border border-amber-500/40 px-3 py-1.5 text-xs font-bold text-amber-300">0 Stops Recorded</span>
         </div>
-        <div id="full-stops-container" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-          <div class="hud-card p-4 text-xs text-slate-500">No stops recorded yet.</div>
-        </div>
+        <div id="full-stops-container" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3"><div class="hud-card p-4 text-xs text-slate-500">No stops recorded yet.</div></div>
       </section>
 
-      <!-- GEOFENCE -->
+      <!-- ============ GEOFENCE ============ -->
       <section id="tab-geofence" class="tab-panel hidden page-pad grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div class="lg:col-span-8 hud-card p-4 flex flex-col min-h-[340px]">
+        <div class="lg:col-span-8 hud-card p-4 flex flex-col min-h-[360px]">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
             <h3 class="card-title">Click the map to pick a zone centre</h3>
-            <span id="geo-selected-coords" class="text-xs font-mono text-cyan-400">Lat: 23.8103, Lng: 90.4125</span>
-          </div>
-          <div id="geofence-map" class="flex-1 min-h-[280px] rounded-xl overflow-hidden border border-cyan-500/30 z-10"></div>
+            <span id="geo-selected-coords" class="text-xs font-mono text-cyan-400">Lat: 23.8103, Lng: 90.4125</span></div>
+          <div id="geofence-map" class="flex-1 min-h-[300px] rounded-xl overflow-hidden border border-cyan-500/30 z-10"></div>
         </div>
         <div class="lg:col-span-4 hud-card p-4 flex flex-col gap-4">
           <div class="space-y-3">
             <h3 class="card-title">Create Zone</h3>
             <div><label class="field-label">Zone name</label><input type="text" id="geo-name" placeholder="Home Area" class="field-input !pl-3" /></div>
-            <div><label class="field-label">Radius</label>
-              <select id="geo-radius" class="field-input !pl-3">
-                <option value="100">100 m</option><option value="200" selected>200 m</option><option value="500">500 m</option><option value="1000">1 km</option>
-              </select></div>
+            <div><label class="field-label">Radius</label><select id="geo-radius" class="field-input !pl-3">
+              <option value="100">100 m</option><option value="200" selected>200 m</option><option value="500">500 m</option><option value="1000">1 km</option></select></div>
             <div class="flex gap-5 text-xs">
               <label class="flex items-center gap-2"><input type="checkbox" id="geo-enter" checked class="accent-cyan-400"> Entry alert</label>
-              <label class="flex items-center gap-2"><input type="checkbox" id="geo-exit" checked class="accent-cyan-400"> Exit alert</label>
-            </div>
+              <label class="flex items-center gap-2"><input type="checkbox" id="geo-exit" checked class="accent-cyan-400"> Exit alert</label></div>
             <button onclick="saveGeofenceZone()" class="btn-primary w-full py-2.5">Save Geofence</button>
           </div>
-          <div class="border-t border-slate-800 pt-3 flex-1 overflow-y-auto">
-            <h4 class="text-xs text-slate-400 mb-2">Saved zones</h4>
-            <div id="saved-geofences-list" class="space-y-2 text-xs"><p class="text-slate-500">No zones saved yet.</p></div>
-          </div>
+          <div class="border-t border-slate-800 pt-3"><h4 class="text-xs text-slate-400 mb-2">Saved zones</h4>
+            <div id="saved-geofences-list" class="space-y-2 text-xs"><p class="text-slate-500">No zones saved yet.</p></div></div>
         </div>
       </section>
 
-      <!-- HISTORY -->
+      <!-- ============ HISTORY ============ -->
       <section id="tab-history" class="tab-panel hidden page-pad">
-        <div class="flex items-center justify-between mb-3">
-          <h3 class="page-title">Location History</h3>
-          <button onclick="exportHistoryCSV()" class="btn-ghost !w-auto px-4"><i class="fa-solid fa-file-csv mr-2"></i>Export CSV</button>
-        </div>
-        <div class="hud-card overflow-x-auto">
-          <table class="w-full text-left text-xs whitespace-nowrap">
-            <thead class="bg-[#050B16] text-cyan-400 text-[11px] uppercase">
-              <tr><th class="p-3">Time (BD)</th><th class="p-3">Device</th><th class="p-3">Latitude</th><th class="p-3">Longitude</th><th class="p-3">Speed</th><th class="p-3">Movement</th><th class="p-3">Accuracy</th><th class="p-3">Battery</th></tr>
-            </thead>
-            <tbody id="history-table-body" class="divide-y divide-slate-800/60">
-              <tr><td colspan="8" class="p-4 text-center text-slate-500">No location records yet.</td></tr>
-            </tbody>
-          </table>
-        </div>
+        <div class="flex items-center justify-between mb-3"><h3 class="page-title">Location History</h3>
+          <button onclick="exportHistoryCSV()" class="btn-ghost !w-auto px-4"><i class="fa-solid fa-file-csv mr-2"></i>Export CSV</button></div>
+        <div class="hud-card overflow-x-auto"><table class="w-full text-left text-xs whitespace-nowrap">
+          <thead class="bg-[#050B16] text-cyan-400 text-[11px] uppercase"><tr><th class="p-3">Time (BD)</th><th class="p-3">Device</th><th class="p-3">Latitude</th><th class="p-3">Longitude</th><th class="p-3">Speed</th><th class="p-3">Movement</th><th class="p-3">Accuracy</th><th class="p-3">Battery</th></tr></thead>
+          <tbody id="history-table-body" class="divide-y divide-slate-800/60"><tr><td colspan="8" class="p-4 text-center text-slate-500">No location records yet.</td></tr></tbody>
+        </table></div>
       </section>
 
-      <!-- ALERTS -->
+      <!-- ============ REPORTS ============ -->
+      <section id="tab-reports" class="tab-panel hidden page-pad">
+        <h3 class="page-title mb-3"><i class="fa-solid fa-chart-simple text-cyan-400 mr-2"></i>Reports &amp; Analytics</h3>
+        <div id="reports-grid" class="grid grid-cols-2 lg:grid-cols-3 gap-3"></div>
+      </section>
+
+      <!-- ============ SYNC ============ -->
+      <section id="tab-sync" class="tab-panel hidden page-pad">
+        <h3 class="page-title mb-3"><i class="fa-solid fa-arrows-rotate text-cyan-400 mr-2"></i>Sync Monitor</h3>
+        <div class="hud-card overflow-x-auto"><table class="w-full text-left text-xs whitespace-nowrap">
+          <thead class="bg-[#050B16] text-cyan-400 text-[11px] uppercase"><tr><th class="p-3">Device</th><th class="p-3">Status</th><th class="p-3">Last sync</th><th class="p-3">Records loaded</th><th class="p-3">Battery</th></tr></thead>
+          <tbody id="sync-body" class="divide-y divide-slate-800/60"><tr><td colspan="5" class="p-4 text-center text-slate-500">No devices yet.</td></tr></tbody>
+        </table></div>
+      </section>
+
+      <!-- ============ ALERTS ============ -->
       <section id="tab-alerts" class="tab-panel hidden page-pad">
-        <div class="hud-card p-4">
-          <h3 class="page-title mb-3"><i class="fa-regular fa-bell text-amber-400 mr-2"></i>Notifications</h3>
-          <div id="alerts-feed-list" class="space-y-2.5 text-xs"><p class="text-slate-500">No geofence alerts yet.</p></div>
-        </div>
+        <div class="hud-card p-4"><h3 class="page-title mb-3"><i class="fa-regular fa-bell text-amber-400 mr-2"></i>Notifications</h3>
+          <div id="alerts-feed-list" class="space-y-2.5 text-xs"><p class="text-slate-500">No geofence alerts yet.</p></div></div>
+      </section>
+
+      <!-- ============ SETTINGS ============ -->
+      <section id="tab-settings" class="tab-panel hidden page-pad">
+        <div class="hud-card p-4 max-w-2xl"><h3 class="page-title mb-3"><i class="fa-solid fa-gear text-cyan-400 mr-2"></i>Settings</h3>
+          <div id="settings-list" class="divide-y divide-slate-800 text-sm"></div>
+          <button onclick="fetchAllData()" class="btn-ghost !w-auto px-4 mt-4"><i class="fa-solid fa-rotate mr-2"></i>Refresh data now</button></div>
+      </section>
+
+      <!-- ============ PROFILE ============ -->
+      <section id="tab-profile" class="tab-panel hidden page-pad">
+        <div class="hud-card p-5 max-w-md text-center space-y-3">
+          <span class="avatar !w-16 !h-16 text-2xl mx-auto"><i class="fa-solid fa-user"></i></span>
+          <p class="text-lg font-semibold">Admin</p><p id="profile-email" class="text-sm text-cyan-300">--</p>
+          <button onclick="logoutAdmin()" class="btn-ghost !border-rose-500/50 !text-rose-400 hover:!bg-rose-500 hover:!text-white">Sign out</button></div>
       </section>
     </main>
-  </div>
 
-  <script>
-    // Mobile drawer (UI only, independent of app.js)
-    (function () {
-      const sb = document.getElementById("sidebar"), bd = document.getElementById("sidebar-backdrop");
-      const close = () => { sb.classList.remove("open"); bd.classList.add("hidden"); };
-      document.getElementById("menu-btn").addEventListener("click", () => { sb.classList.add("open"); bd.classList.remove("hidden"); });
-      bd.addEventListener("click", close);
-      sb.querySelectorAll(".nav-btn").forEach((b) => b.addEventListener("click", close));
-    })();
-  </script>
-  <script src="app.js"></script>
+    <footer class="footer">
+      <span><i class="fa-solid fa-location-crosshairs text-cyan-400 mr-1.5"></i>ORBIT Intelligence v3.0.0</span>
+      <span class="hidden md:inline">Advanced Location Intelligence for a Safer Tomorrow</span>
+      <span><i class="fa-solid fa-bolt text-emerald-400 mr-1"></i>Powered by Supabase</span>
+    </footer>
+  </div>
+</div>
+
+<script>
+  (function () { // mobile drawer
+    const sb = document.getElementById("sidebar"), bd = document.getElementById("sidebar-backdrop");
+    const close = () => { sb.classList.remove("open"); bd.classList.add("hidden"); };
+    document.getElementById("menu-btn").addEventListener("click", () => { sb.classList.add("open"); bd.classList.remove("hidden"); });
+    bd.addEventListener("click", close);
+    sb.querySelectorAll(".nav-btn").forEach((b) => b.addEventListener("click", close));
+  })();
+</script>
+<script src="app.js"></script>
+<script src="extras.js"></script>
 </body>
 </html>

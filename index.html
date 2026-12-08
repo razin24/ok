@@ -702,23 +702,44 @@
     if (!res.ok) throw new Error("Nominatim HTTP " + res.status);
     return res.json();
   }
+  // common spelling variants of Bangladeshi place names
+  const ALIASES = { barishal: "barisal", barisal: "barishal", chattogram: "chittagong", chittagong: "chattogram", cumilla: "comilla", comilla: "cumilla",
+    jashore: "jessore", jessore: "jashore", bogura: "bogra", bogra: "bogura", sylhet: "silhet", narayanganj: "narayangonj", mymensingh: "mymensingh" };
+  const aliasQuery = (s) => s.replace(/[A-Za-z]+/g, (w) => ALIASES[w.toLowerCase()] || w);
+  function queryTokens(q) {
+    const t = new Set();
+    q.toLowerCase().split(/[^a-z0-9\u0980-\u09ff]+/).filter((w) => w.length >= 3 && w !== "bangladesh").forEach((w) => { t.add(w); if (ALIASES[w]) t.add(ALIASES[w]); });
+    return [...t];
+  }
+  const PLACE_RANK = { city: 0, town: 0, municipality: 0, administrative: 0, state: 1, county: 1, village: 1, suburb: 1, locality: 1, district: 1 };
+
   async function photon(q) {
-    const res = await fetch("https://photon.komoot.io/api/?limit=5&lat=23.8103&lon=90.4125&q=" + encodeURIComponent(q));
+    // NOTE: no location bias, it used to pull results towards Dhaka
+    const res = await fetch("https://photon.komoot.io/api/?limit=8&q=" + encodeURIComponent(q));
     if (!res.ok) throw new Error("Photon HTTP " + res.status);
     const j = await res.json();
-    return (j.features || []).map((f) => {
+    let list = (j.features || []).map((f) => {
       const p = f.properties || {};
       return {
         lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0],
-        display_name: [p.name, p.street, p.district, p.city, p.state, p.country].filter(Boolean).join(", ")
+        display_name: [p.name, p.street, p.district, p.city, p.state, p.country].filter(Boolean).join(", "),
+        _rank: PLACE_RANK[p.osm_value] ?? 2, _name: (p.name || "").toLowerCase()
       };
     });
+    // drop results that do not contain any word from the query (stops unrelated places being picked)
+    const toks = queryTokens(q);
+    if (toks.length) list = list.filter((r) => toks.some((t) => r.display_name.toLowerCase().includes(t)));
+    // exact name match first, then cities/towns, then everything else
+    list.sort((a, b) => (toks.includes(a._name) ? -1 : a._rank) - (toks.includes(b._name) ? -1 : b._rank));
+    return list;
   }
   async function geocode(q) {
     const clean = q.replace(/[-_/]+/g, " ").replace(/\s+/g, " ").trim();
     const parts = clean.split(",").map((s) => s.trim()).filter(Boolean);
     const attempts = [[() => nominatim(q), true]];
     if (clean !== q) attempts.push([() => nominatim(clean), true]);
+    const alias = aliasQuery(clean);
+    if (alias !== clean) attempts.push([() => nominatim(alias), true]);
     attempts.push([() => photon(clean), false]);
     if (!/bangladesh/i.test(clean)) {
       attempts.push([() => nominatim(clean + ", Bangladesh"), true]);

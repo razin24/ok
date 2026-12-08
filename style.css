@@ -1,17 +1,36 @@
+/* ORBIT INTELLIGENCE // TACTICAL SPY HUD STYLING */
+
 body {
   font-family: 'Inter', system-ui, -apple-system, sans-serif;
 }
 
-.glass-card {
-  background: linear-gradient(145deg, rgba(16, 26, 44, 0.92), rgba(10, 17, 30, 0.96));
-  border: 1px solid rgba(56, 189, 248, 0.16);
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+.font-mono {
+  font-family: 'JetBrains Mono', monospace !important;
+}
+
+/* Cybernetic Tactical Grid Background */
+.tactical-bg {
+  background-color: #040811;
+  background-image:
+    radial-gradient(circle at 50% 0%, rgba(6, 182, 212, 0.08), transparent 60%),
+    linear-gradient(rgba(34, 211, 238, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(34, 211, 238, 0.03) 1px, transparent 1px);
+  background-size: 100% 100%, 28px 28px, 28px 28px;
+}
+
+/* Tactical HUD Glass Card with Corner Accents */
+.hud-card {
+  background: linear-gradient(155deg, rgba(11, 20, 36, 0.92), rgba(6, 12, 24, 0.96));
+  border: 1px solid rgba(34, 211, 238, 0.22);
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(34, 211, 238, 0.12);
+  position: relative;
 }
 
 .nav-active {
-  background: linear-gradient(90deg, rgba(6, 182, 212, 0.22), rgba(59, 130, 246, 0.08));
+  background: linear-gradient(90deg, rgba(6, 182, 212, 0.22), rgba(59, 130, 246, 0.06));
   border-left: 3px solid #22D3EE;
   color: #22D3EE !important;
+  box-shadow: inset 0 0 12px rgba(34, 211, 238, 0.1);
 }
 
 /* ==================== DESKTOP ONE-SCREEN FIT ==================== */
@@ -23,7 +42,7 @@ body {
     padding: 0.55rem !important;
     gap: 0.55rem !important;
   }
-  #tab-overview > div:nth-child(1) .glass-card {
+  #tab-overview > div:nth-child(1) .hud-card {
     padding: 0.45rem 0.65rem !important;
   }
   #tab-overview > div:nth-child(2) {
@@ -34,7 +53,7 @@ body {
     min-height: 6.4rem !important;
     max-height: 6.4rem !important;
   }
-  #tab-overview > div:nth-child(3) .glass-card {
+  #tab-overview > div:nth-child(3) .hud-card {
     padding: 0.45rem 0.65rem !important;
   }
 }
@@ -45,70 +64,51 @@ body {
     height: auto !important;
     overflow-y: auto !important;
   }
-  aside {
-    padding: 0.65rem !important;
-  }
-  aside nav {
-    display: flex !important;
-    flex-direction: row !important;
-    overflow-x: auto !important;
-    gap: 0.35rem !important;
-    padding-bottom: 0.25rem;
-  }
-  aside nav .nav-btn {
-    width: auto !important;
-    white-space: nowrap !important;
-    padding: 0.45rem 0.75rem !important;
-  }
-  aside > div:last-child {
-    display: none !important;
-  }
-  header {
-    height: auto !important;
-    flex-wrap: wrap !important;
-    gap: 0.5rem !important;
-    padding: 0.6rem 0.85rem !important;
-  }
-  header > div:first-child > span:first-child {
-    display: none !important; /* মোবাইলে বাড়তি ব্যাজ লুকিয়ে ডিভাইস সিলেক্টর বড় করা হলো */
-  }
   #live-map {
-    height: 280px !important;
-    min-height: 280px !important;
-  }
-  #tab-overview > div:nth-child(3) {
-    height: auto !important;
-  }
-  #tab-overview > div:nth-child(3) .glass-card {
-    min-height: 150px !important;
+    height: 270px !important;
+    min-height: 270px !important;
   }
 }
 
-/* Glowing Cyan Pulse Marker */
+/* Glowing Radar Target Marker on Satellite Map */
 .orbit-pulse-marker {
-  width: 20px;
-  height: 20px;
-  background: #06B6D4;
-  border: 3px solid #FFFFFF;
+  width: 22px;
+  height: 22px;
+  background: rgba(6, 182, 212, 0.9);
+  border: 2px solid #FFFFFF;
   border-radius: 50%;
-  box-shadow: 0 0 16px #22D3EE, 0 0 32px #06B6D4;
+  box-shadow: 0 0 16px #22D3EE, 0 0 32px #06B6D4, inset 0 0 6px #040811;
+  animation: targetPulse 2s infinite;
 }
 
+@keyframes targetPulse {
+  0% { box-shadow: 0 0 0 0 rgba(34, 211, 238, 0.75); }
+  70% { box-shadow: 0 0 0 16px rgba(34, 211, 238, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(34, 211, 238, 0); }
+}
+
+/* Tactical Map Popups */
 .leaflet-popup-content-wrapper,
 .leaflet-popup-tip {
-  background: #0E1726 !important;
-  color: #F8FAFC !important;
+  background: #060D19 !important;
+  color: #E2E8F0 !important;
   border: 1px solid #22D3EE;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 11px;
 }
 
+/* Custom Tactical Scrollbar */
 ::-webkit-scrollbar {
   width: 4px;
   height: 4px;
 }
 ::-webkit-scrollbar-track {
-  background: #060B14;
+  background: #040811;
 }
 ::-webkit-scrollbar-thumb {
-  background: #1E2D45;
+  background: #16324F;
   border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #22D3EE;
 }

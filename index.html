@@ -694,6 +694,53 @@
     geoStatus("Selected: " + r.display_name);
   });
 
+
+  // ---- geocoding helpers ----
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  async function nominatim(q) {
+    const res = await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=5&accept-language=en&q=" + encodeURIComponent(q));
+    if (!res.ok) throw new Error("Nominatim HTTP " + res.status);
+    return res.json();
+  }
+  async function photon(q) {
+    const res = await fetch("https://photon.komoot.io/api/?limit=5&lat=23.8103&lon=90.4125&q=" + encodeURIComponent(q));
+    if (!res.ok) throw new Error("Photon HTTP " + res.status);
+    const j = await res.json();
+    return (j.features || []).map((f) => {
+      const p = f.properties || {};
+      return {
+        lat: f.geometry.coordinates[1], lon: f.geometry.coordinates[0],
+        display_name: [p.name, p.street, p.district, p.city, p.state, p.country].filter(Boolean).join(", ")
+      };
+    });
+  }
+  async function geocode(q) {
+    const clean = q.replace(/[-_/]+/g, " ").replace(/\s+/g, " ").trim();
+    const parts = clean.split(",").map((s) => s.trim()).filter(Boolean);
+    const attempts = [[() => nominatim(q), true]];
+    if (clean !== q) attempts.push([() => nominatim(clean), true]);
+    attempts.push([() => photon(clean), false]);
+    if (!/bangladesh/i.test(clean)) {
+      attempts.push([() => nominatim(clean + ", Bangladesh"), true]);
+      attempts.push([() => photon(clean + " Bangladesh"), false]);
+    }
+    for (let i = 1; i <= Math.min(2, parts.length - 1); i++) attempts.push([() => nominatim(parts.slice(i).join(", ")), true]);
+
+    let ok = 0, lastErr = null;
+    for (let n = 0; n < attempts.length; n++) {
+      const [run, isNominatim] = attempts[n];
+      if (n > 0) geoStatus("Searching... (trying another way)");
+      try {
+        const list = await run();
+        ok++;
+        if (list.length) return { list, note: n > 0 ? "Exact match not found, showing the closest result." : "" };
+      } catch (e) { lastErr = e; }
+      if (isNominatim && n < attempts.length - 1) await sleep(1100); // Nominatim: max 1 request/second
+    }
+    if (!ok && lastErr) throw lastErr;
+    return { list: [], note: "" };
+  }
+
   $("geo-search-form").addEventListener("submit", async (e) => {
     e.preventDefault();
     const q = $("geo-search-input").value.trim();
@@ -708,19 +755,20 @@
       return geoStatus(`Moved to ${ll.lat}, ${ll.lng}`);
     }
 
-    // 2) place / address via Nominatim
+    // 2) place / address: Nominatim -> Photon -> simplified retries
     const btn = $("geo-search-btn");
     btn.disabled = true; geoStatus("Searching...");
     try {
-      const res = await fetch("https://nominatim.openstreetmap.org/search?format=json&limit=5&accept-language=en&q=" + encodeURIComponent(q));
-      if (!res.ok) throw new Error("HTTP " + res.status);
-      const data = await res.json();
-      if (!data.length) { geoStatus("No results found. Try a more specific name or paste lat, lng.", true); return; }
-      applyGeoLocation(parseFloat(data[0].lat), parseFloat(data[0].lon), data[0].display_name);
-      geoStatus("Found: " + data[0].display_name);
-      showAlternatives(data);
+      const { list, note } = await geocode(q);
+      if (!list.length) {
+        geoStatus(`No results for "${q}". Try just the area name (e.g. Gulshan 2, Dhaka) or paste lat, lng copied from Google Maps.`, true);
+        return;
+      }
+      applyGeoLocation(parseFloat(list[0].lat), parseFloat(list[0].lon), list[0].display_name);
+      geoStatus((note ? note + " " : "") + "Found: " + list[0].display_name);
+      showAlternatives(list);
     } catch (err) {
-      geoStatus("Search failed (" + err.message + "). Check your connection and try again.", true);
+      geoStatus("Search failed (" + err.message + "). Check your internet connection and try again.", true);
     } finally {
       btn.disabled = false;
     }

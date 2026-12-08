@@ -223,7 +223,16 @@
           </form>
           <p id="geo-search-status" class="geo-status hidden"></p>
           <div id="geo-search-results" class="geo-results hidden"></div>
-          <div id="geofence-map" class="flex-1 min-h-[300px] rounded-xl overflow-hidden border border-cyan-500/30 z-10"></div>
+          <div class="relative flex-1 min-h-[300px]">
+            <div id="geofence-map" class="absolute inset-0 rounded-xl overflow-hidden border border-cyan-500/30 z-10"></div>
+            <div class="map-layers" id="geo-layers" role="group" aria-label="Map type">
+              <button type="button" class="layer-btn" data-key="osm"><i class="fa-solid fa-map"></i><span>OpenStreetMap</span></button>
+              <button type="button" class="layer-btn" data-key="sat"><i class="fa-solid fa-satellite"></i><span>Satellite</span></button>
+              <button type="button" class="layer-btn" data-key="hyb"><i class="fa-solid fa-layer-group"></i><span>Hybrid</span></button>
+              <button type="button" class="layer-btn" data-key="dark"><i class="fa-solid fa-moon"></i><span>Dark</span></button>
+              <label class="layer-toggle"><input type="checkbox" id="geo-show-zones" checked class="accent-amber-400"> Zone names</label>
+            </div>
+          </div>
         </div>
         <div class="lg:col-span-4 hud-card p-4 flex flex-col gap-4">
           <div class="space-y-3">
@@ -723,6 +732,59 @@
     $("geo-search-results").classList.add("hidden"); geoStatus("");
     $("geo-search-input").focus();
   });
+
+
+  // ---------------- geofence map types + saved-zone name labels ----------------
+  const GEO_BASES = {
+    osm:  { make: () => [L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "&copy; OpenStreetMap contributors" })] },
+    sat:  { make: () => [L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: "Esri World Imagery" })] },
+    hyb:  { make: () => [
+      L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: "Esri World Imagery" }),
+      L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, zIndex: 3 })] },
+    dark: { make: () => [L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", { subdomains: "abcd", maxZoom: 19, attribution: "&copy; OpenStreetMap contributors &copy; CARTO" })] }
+  };
+  let geoBase = null, geoZones = null, geoBaseKey = "osm";
+  try { const k = localStorage.getItem("orbit_geo_base"); if (GEO_BASES[k]) geoBaseKey = k; } catch (e) {}
+
+  function setGeoBase(key) {
+    if (!geoMap || !GEO_BASES[key]) return;
+    if (geoBase) geoBase.forEach((l) => geoMap.removeLayer(l));
+    geoBase = GEO_BASES[key].make();
+    geoBase.forEach((l) => l.addTo(geoMap));
+    geoBaseKey = key;
+    document.querySelectorAll("#geo-layers .layer-btn").forEach((b) => b.classList.toggle("active", b.dataset.key === key));
+    try { localStorage.setItem("orbit_geo_base", key); } catch (e) {}
+  }
+
+  function drawSavedZones() {
+    if (!geoMap || !geoZones) return;
+    geoZones.clearLayers();
+    if (!$("geo-show-zones").checked) return;
+    geofenceList.forEach((z) => {
+      const c = L.circle([z.latitude, z.longitude], { radius: z.radius_meters, color: "#f59e0b", weight: 2, fillColor: "#f59e0b", fillOpacity: 0.1, interactive: false });
+      c.bindTooltip(`${esc(z.name)} (${z.radius_meters} m)`, { permanent: true, direction: "center", className: "zone-label" });
+      c.addTo(geoZones);
+    });
+  }
+
+  function setupGeoLayers() {
+    geoMap.eachLayer((l) => { if (l instanceof L.TileLayer) geoMap.removeLayer(l); }); // drop app.js default tiles
+    geoZones = L.layerGroup().addTo(geoMap);
+    setGeoBase(geoBaseKey);
+    drawSavedZones();
+  }
+
+  const _initGeo = initGeofenceMap;
+  initGeofenceMap = function () {
+    const first = !geoMap;
+    _initGeo();
+    if (first && geoMap) setupGeoLayers();
+  };
+  const _renderGeofences = renderGeofencesList;
+  renderGeofencesList = function () { _renderGeofences(); drawSavedZones(); };
+
+  $("geo-layers").addEventListener("click", (e) => { const b = e.target.closest(".layer-btn"); if (b) setGeoBase(b.dataset.key); });
+  $("geo-show-zones").addEventListener("change", drawSavedZones);
 
   $("global-search").addEventListener("keydown", (e) => {
     if (e.key !== "Enter") return;

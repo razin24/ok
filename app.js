@@ -1,9 +1,15 @@
 // =========================================================================
-// ORBIT Intelligence — Production Supabase Client & Realtime CRM Controller
+// 1. SUPABASE CREDENTIALS (আপনার আসল URL ও Publishable Key এখানে বসানো আছে)
 // =========================================================================
-
+const SUPABASE_URL = "https://kmpmwsqljcnbuuttuide.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_0-6LGSWXEdOckKggatevKg_nBrBsEs3";
-let supabaseClient = null;
+
+const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+  auth: {
+    persistSession: true,
+    storage: window.sessionStorage
+  }
+});
 
 let allRecords = [];
 let geofenceList = [];
@@ -16,55 +22,33 @@ let selectedGeoCoords = [23.8103, 90.4125];
 let analyticsChart = null;
 let idleTimer = null;
 
-// Pre-fill saved Supabase URL if previously entered
-const savedUrl = sessionStorage.getItem("orbit_supabase_url");
-if (savedUrl) {
-  document.getElementById("supabase-url-input").value = savedUrl;
-}
-
-function initSupabase(url) {
-  supabaseClient = window.supabase.createClient(url, SUPABASE_ANON_KEY, {
-    auth: {
-      persistSession: true,
-      storage: window.sessionStorage
-    }
-  });
-}
-
 // =========================================================================
-// 1. AUTHENTICATION & 5-MINUTE IDLE AUTO-LOCK
+// 2. AUTHENTICATION & 5-MINUTE IDLE AUTO-LOCK
 // =========================================================================
 window.addEventListener("DOMContentLoaded", async () => {
-  if (savedUrl) {
-    initSupabase(savedUrl);
-    const { data: { session } } = await supabaseClient.auth.getSession();
-    if (session) {
-      unlockDashboard(session.user.email);
-    }
+  const { data: { session } } = await supabaseClient.auth.getSession();
+  if (session) {
+    unlockDashboard(session.user.email);
   }
 });
 
 document.getElementById("login-form").addEventListener("submit", async (e) => {
   e.preventDefault();
-  const url = document.getElementById("supabase-url-input").value.trim().replace(/\/$/, "");
   const email = document.getElementById("admin-email").value.trim();
   const password = document.getElementById("admin-password").value;
   const errBox = document.getElementById("login-error");
   const btn = document.getElementById("login-btn");
 
   errBox.classList.add("hidden");
-  btn.innerText = "Connecting & Authenticating...";
+  btn.innerText = "Authenticating...";
 
   try {
-    sessionStorage.setItem("orbit_supabase_url", url);
-    initSupabase(url);
-
     const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
     if (error) throw error;
 
     unlockDashboard(data.user.email);
   } catch (err) {
-    errBox.innerText = "Access Denied: " + (err.message || "Failed to connect");
+    errBox.innerText = "Access Denied: " + (err.message || "Invalid login credentials");
     errBox.classList.remove("hidden");
     btn.innerHTML = '<i class="fa-solid fa-shield-halved mr-2"></i> Authenticate & Enter CRM';
   }
@@ -83,8 +67,7 @@ function unlockDashboard(email) {
 }
 
 async function logoutAdmin() {
-  if (supabaseClient) await supabaseClient.auth.signOut();
-  sessionStorage.removeItem("orbit_supabase_url");
+  await supabaseClient.auth.signOut();
   location.reload();
 }
 
@@ -108,7 +91,7 @@ setInterval(() => {
 }, 1000);
 
 // =========================================================================
-// 2. TAB NAVIGATION
+// 3. TAB NAVIGATION
 // =========================================================================
 function switchTab(tabName, btnEl) {
   document.querySelectorAll(".tab-panel").forEach((el) => el.classList.add("hidden"));
@@ -133,7 +116,7 @@ function switchTab(tabName, btnEl) {
 }
 
 // =========================================================================
-// 3. SATELLITE MAPS & ANALYTICS CHART
+// 4. SATELLITE MAPS & ANALYTICS CHART
 // =========================================================================
 function initMaps() {
   if (mainMap) return;
@@ -203,11 +186,9 @@ function initChart() {
 }
 
 // =========================================================================
-// 4. FETCH & REALTIME SUBSCRIPTIONS (NO DEMO DATA)
+// 5. FETCH & REALTIME SUBSCRIPTIONS (NO DEMO DATA)
 // =========================================================================
 async function fetchAllData() {
-  if (!supabaseClient) return;
-
   const [locRes, geoRes, alertRes] = await Promise.all([
     supabaseClient.from("device_locations").select("*").order("recorded_at", { ascending: false }).limit(150),
     supabaseClient.from("geofences").select("*").order("created_at", { ascending: false }),
@@ -320,7 +301,6 @@ function renderOverview() {
   routePolyline.setLatLngs(pathCoords);
   if (pathCoords.length > 0) miniMap.fitBounds(routePolyline.getBounds(), { padding: [15, 15] });
 
-  // Update 24h Chart buckets from real data
   const buckets = [0, 0, 0, 0, 0, 0];
   filtered.forEach((r) => {
     const hr = new Date(Number(r.recorded_at)).getHours();
@@ -336,7 +316,7 @@ function renderOverview() {
 }
 
 // =========================================================================
-// 5. REMOTE DEVICE CONTROLS (`device_controls`)
+// 6. REMOTE DEVICE CONTROLS (`device_controls`)
 // =========================================================================
 async function loadDeviceControlState(deviceId) {
   const { data } = await supabaseClient.from("device_controls").select("*").eq("device_id", deviceId).maybeSingle();
@@ -385,7 +365,7 @@ function showControlFeedback(msg, isError) {
 }
 
 // =========================================================================
-// 6. GEOFENCE MANAGER & HISTORY EXPORT
+// 7. GEOFENCE MANAGER & HISTORY EXPORT
 // =========================================================================
 async function saveGeofenceZone() {
   const name = document.getElementById("geo-name").value.trim();

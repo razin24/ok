@@ -1,0 +1,54 @@
+/* ORBIT Intelligence — Custom Glassmorphism & Satellite Map Styling */
+
+body {
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+.glass-card {
+  background: linear-gradient(145deg, rgba(16, 26, 44, 0.92), rgba(10, 17, 30, 0.96));
+  border: 1px solid rgba(56, 189, 248, 0.16);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+}
+
+.nav-active {
+  background: linear-gradient(90deg, rgba(6, 182, 212, 0.22), rgba(59, 130, 246, 0.08));
+  border-left: 3px solid #22D3EE;
+  color: #22D3EE !important;
+}
+
+/* Glowing Cyan Pulse Marker on Satellite Map */
+.orbit-pulse-marker {
+  width: 20px;
+  height: 20px;
+  background: #06B6D4;
+  border: 3px solid #FFFFFF;
+  border-radius: 50%;
+  box-shadow: 0 0 16px #22D3EE, 0 0 32px #06B6D4;
+}
+
+/* Dark Leaflet Popups */
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+  background: #0E1726 !important;
+  color: #F8FAFC !important;
+  border: 1px solid #22D3EE;
+}
+
+/* Thin Custom Scrollbars */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+::-webkit-scrollbar-track {
+  background: #060B14;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #1E2D45;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #06B6D4;
+}

@@ -200,3 +200,8 @@ body { font-family:'Inter',system-ui,sans-serif; min-height:100vh; overflow-x:hi
 @media (max-width:520px) { .layer-btn span { display:none; } .layer-btn { padding:7px 9px; } }
 .zone-label { background:rgba(6,13,25,.92); color:#fbbf24; border:1px solid #f59e0b; border-radius:6px; font-size:11px; font-weight:600; padding:2px 7px; box-shadow:none; }
 .zone-label::before { display:none; }
+
+
+/* ================= OpenStreetMap attribution (dark UI) ================= */
+.leaflet-control-attribution { background:rgba(4,9,20,.78) !important; color:#94a3b8 !important; font-size:10px; }
+.leaflet-control-attribution a { color:#67e8f9 !important; }

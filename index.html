@@ -51,7 +51,6 @@
       border-left: 3px solid #22D3EE;
       color: #22D3EE;
     }
-    /* Custom Pulse Marker on Map */
     .orbit-pulse-marker {
       width: 22px;
       height: 22px;
@@ -85,7 +84,7 @@
       <form id="login-form" class="space-y-4">
         <div>
           <label class="block text-xs uppercase tracking-wider text-slate-400 mb-1.5">Admin Email</label>
-          <input type="email" id="admin-email" required placeholder="admin@orbit.local"
+          <input type="email" id="admin-email" required placeholder="razinhowlader272@gmail.com"
             class="w-full rounded-xl bg-slate-900/90 border border-slate-700 px-4 py-3 text-sm text-white focus:border-cyan-400 focus:outline-none" />
         </div>
         <div>
@@ -112,7 +111,6 @@
     <!-- LEFT SIDEBAR -->
     <aside class="w-full lg:w-64 bg-orbitSidebar border-b lg:border-b-0 lg:border-r border-orbitBorder flex flex-col justify-between p-4 shrink-0">
       <div>
-        <!-- Brand -->
         <div class="flex items-center gap-3 px-2 py-3 mb-6">
           <div class="w-10 h-10 rounded-xl bg-cyan-500/20 border border-cyan-400/40 flex items-center justify-center text-cyan-400 text-lg">
             <i class="fa-solid fa-earth-asia"></i>
@@ -123,15 +121,14 @@
           </div>
         </div>
 
-        <!-- Nav Menu -->
         <nav class="space-y-1.5 text-sm">
-          <a href="#" onclick="switchView('overview', this)" class="nav-link nav-active flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium transition">
+          <a href="#" class="nav-link nav-active flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-medium transition">
             <i class="fa-solid fa-house w-4"></i> Overview
           </a>
-          <a href="#" onclick="switchView('overview', this)" class="nav-link flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800/50 transition">
+          <a href="#live-map" class="nav-link flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800/50 transition">
             <i class="fa-solid fa-location-dot w-4"></i> Live Map
           </a>
-          <a href="#" onclick="switchView('history', this)" class="nav-link flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800/50 transition">
+          <a href="#recent-activity-list" class="nav-link flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800/50 transition">
             <i class="fa-solid fa-clock-rotate-left w-4"></i> Location History
           </a>
           <a href="#" onclick="fetchLatestLocations()" class="nav-link flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800/50 transition">
@@ -140,7 +137,6 @@
         </nav>
       </div>
 
-      <!-- Bottom System Status & Live BD Clock -->
       <div class="mt-6 rounded-2xl glass-card p-3.5 border border-emerald-500/25">
         <div class="flex items-center gap-2 text-emerald-400 text-xs font-semibold mb-1">
           <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
@@ -188,7 +184,6 @@
 
         <!-- ROW 1: 6 KPI METRIC CARDS -->
         <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3.5">
-          <!-- Total Devices -->
           <div class="rounded-2xl glass-card p-4 flex items-center gap-3.5">
             <div class="w-10 h-10 rounded-xl bg-blue-500/15 text-blue-400 flex items-center justify-center text-lg">
               <i class="fa-solid fa-mobile-screen"></i>
@@ -199,7 +194,6 @@
             </div>
           </div>
 
-          <!-- Online Devices -->
           <div class="rounded-2xl glass-card p-4 flex items-center gap-3.5">
             <div class="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center text-lg">
               <i class="fa-solid fa-wifi"></i>
@@ -210,7 +204,6 @@
             </div>
           </div>
 
-          <!-- Offline Devices -->
           <div class="rounded-2xl glass-card p-4 flex items-center gap-3.5">
             <div class="w-10 h-10 rounded-xl bg-rose-500/15 text-rose-400 flex items-center justify-center text-lg">
               <i class="fa-solid fa-ban"></i>
@@ -221,7 +214,6 @@
             </div>
           </div>
 
-          <!-- GPS Active -->
           <div class="rounded-2xl glass-card p-4 flex items-center gap-3.5">
             <div class="w-10 h-10 rounded-xl bg-purple-500/15 text-purple-400 flex items-center justify-center text-lg">
               <i class="fa-solid fa-location-crosshairs"></i>
@@ -232,7 +224,6 @@
             </div>
           </div>
 
-          <!-- Battery -->
           <div class="rounded-2xl glass-card p-4 flex items-center gap-3.5">
             <div class="w-10 h-10 rounded-xl bg-cyan-500/15 text-cyan-400 flex items-center justify-center text-lg">
               <i class="fa-solid fa-battery-three-quarters"></i>
@@ -245,7 +236,6 @@
             </div>
           </div>
 
-          <!-- Last Update -->
           <div class="rounded-2xl glass-card p-4 flex items-center gap-3.5">
             <div class="w-10 h-10 rounded-xl bg-amber-500/15 text-amber-400 flex items-center justify-center text-lg">
               <i class="fa-regular fa-clock"></i>
@@ -257,7 +247,7 @@
           </div>
         </div>
 
-        <!-- ROW 2: LIVE SATELLITE MAP (LEFT) + DEVICE DETAILS (RIGHT) -->
+        <!-- ROW 2: LIVE SATELLITE MAP (LEFT) + DEVICE DETAILS & REMOTE CONTROLS (RIGHT) -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
 
           <!-- Live Satellite Map Card -->
@@ -273,31 +263,31 @@
               <span class="text-[11px] text-cyan-400 font-mono">Auto Refresh: 30s</span>
             </div>
 
-            <div id="live-map" class="w-full h-[340px] rounded-xl overflow-hidden border border-slate-800 z-10"></div>
+            <div id="live-map" class="w-full h-[430px] rounded-xl overflow-hidden border border-slate-800 z-10"></div>
           </div>
 
-          <!-- Device Details Panel -->
-          <div class="lg:col-span-4 rounded-2xl glass-card p-5 flex flex-col justify-between">
+          <!-- Device Details + Remote Device Controls Panel -->
+          <div class="lg:col-span-4 rounded-2xl glass-card p-5 flex flex-col justify-between space-y-4">
             <div>
-              <div class="flex items-center gap-2 text-cyan-400 text-xs font-semibold uppercase tracking-wider mb-4">
+              <div class="flex items-center gap-2 text-cyan-400 text-xs font-semibold uppercase tracking-wider mb-3">
                 <i class="fa-solid fa-mobile-retro"></i>
                 <span>Device Details</span>
               </div>
 
-              <div class="flex items-center gap-4 mb-5">
-                <div class="w-16 h-28 rounded-2xl bg-gradient-to-b from-cyan-500/30 via-blue-600/20 to-slate-900 border border-cyan-400/40 flex items-center justify-center shadow-lg">
-                  <i class="fa-solid fa-shield-cat text-2xl text-cyan-300"></i>
+              <div class="flex items-center gap-3.5 mb-4">
+                <div class="w-14 h-20 rounded-2xl bg-gradient-to-b from-cyan-500/30 via-blue-600/20 to-slate-900 border border-cyan-400/40 flex items-center justify-center shadow-lg">
+                  <i class="fa-solid fa-shield-halved text-xl text-cyan-300"></i>
                 </div>
                 <div>
-                  <h4 id="detail-device-name" class="text-lg font-bold text-white">No Device</h4>
-                  <span id="detail-status-badge" class="inline-block mt-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] text-emerald-400">
+                  <h4 id="detail-device-name" class="text-base font-bold text-white">No Device</h4>
+                  <span id="detail-status-badge" class="inline-block mt-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] text-emerald-400">
                     ● Online
                   </span>
-                  <p id="detail-device-id" class="text-[11px] font-mono text-slate-400 mt-1.5">ID: --</p>
+                  <p id="detail-device-id" class="text-[11px] font-mono text-slate-400 mt-1">ID: --</p>
                 </div>
               </div>
 
-              <div class="space-y-2.5 text-xs border-t border-slate-800 pt-4">
+              <div class="space-y-2 text-xs border-t border-slate-800 pt-3">
                 <div class="flex justify-between">
                   <span class="text-slate-400">Coordinates:</span>
                   <span id="detail-coords" class="font-mono text-slate-200">--</span>
@@ -307,18 +297,56 @@
                   <span id="detail-accuracy" class="text-cyan-400 font-semibold">-- m</span>
                 </div>
                 <div class="flex justify-between">
-                  <span class="text-slate-400">Location Permission:</span>
-                  <span class="text-emerald-400 font-semibold">Granted</span>
-                </div>
-                <div class="flex justify-between">
                   <span class="text-slate-400">Last Sync:</span>
                   <span id="detail-last-sync" class="text-slate-200">--</span>
                 </div>
               </div>
+
+              <!-- ==================== REMOTE DEVICE CONTROLS ==================== -->
+              <div class="mt-4 pt-4 border-t border-slate-800 space-y-3">
+                <div class="flex items-center justify-between">
+                  <span class="text-[11px] font-bold uppercase tracking-wider text-cyan-400 flex items-center gap-1.5">
+                    <i class="fa-solid fa-sliders"></i> Remote Device Controls
+                  </span>
+                  <span id="control-feedback" class="text-[10px] text-emerald-400 font-medium hidden">
+                    <i class="fa-solid fa-check-circle"></i> Sent!
+                  </span>
+                </div>
+
+                <!-- 1. Live Tracking Toggle -->
+                <div class="flex items-center justify-between rounded-xl bg-slate-900/90 border border-slate-800 px-3.5 py-2.5">
+                  <div>
+                    <p class="text-xs font-semibold text-white">Live Tracking</p>
+                    <p id="tracking-toggle-sub" class="text-[10px] text-slate-400">GPS Telemetry Stream</p>
+                  </div>
+                  <label class="relative inline-flex items-center cursor-pointer">
+                    <input type="checkbox" id="ctrl-tracking-enabled" class="sr-only peer" checked onchange="sendRemoteControlUpdate()">
+                    <div class="w-10 h-5 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-cyan-500"></div>
+                  </label>
+                </div>
+
+                <!-- 2. Tracking Mode Selector -->
+                <div class="rounded-xl bg-slate-900/90 border border-slate-800 px-3.5 py-2.5">
+                  <label for="ctrl-tracking-mode" class="block text-[11px] text-slate-400 mb-1.5">Tracking Mode</label>
+                  <select id="ctrl-tracking-mode" onchange="sendRemoteControlUpdate()"
+                    class="w-full rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs text-cyan-300 focus:border-cyan-400 focus:outline-none">
+                    <option value="AUTO">AUTO — Adaptive (Smart 20m)</option>
+                    <option value="FAST">FAST — Live Pursuit (25s)</option>
+                    <option value="ECO">ECO — Battery Saver (5m)</option>
+                  </select>
+                </div>
+
+                <!-- 3. Ping Location Now Button -->
+                <button type="button" id="ctrl-ping-btn" onclick="triggerForcePing()"
+                  class="w-full rounded-xl bg-cyan-500/15 border border-cyan-400/40 py-2 text-xs font-semibold text-cyan-300 hover:bg-cyan-500 hover:text-slate-950 transition flex items-center justify-center gap-2">
+                  <i class="fa-solid fa-satellite"></i>
+                  <span>Ping Location Now</span>
+                </button>
+              </div>
             </div>
 
             <a id="open-google-maps-btn" href="https://www.google.com/maps" target="_blank"
-              class="mt-5 w-full block text-center rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 py-2.5 text-xs font-bold text-slate-950 hover:opacity-95 transition">
+              class="w-full block text-center rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 py-2.5 text-xs font-bold text-slate-950 hover:opacity-95 transition">
               Open in Google Maps →
             </a>
           </div>
@@ -327,7 +355,6 @@
         <!-- ROW 3: ANALYTICS CHART + MINI ROUTE MAP + RECENT ACTIVITY -->
         <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
 
-          <!-- 24h Location Analytics -->
           <div class="lg:col-span-4 rounded-2xl glass-card p-4">
             <div class="flex items-center justify-between mb-3">
               <h3 class="text-xs font-semibold text-white flex items-center gap-2">
@@ -340,7 +367,6 @@
             </div>
           </div>
 
-          <!-- Movement Route (Last 24h) -->
           <div class="lg:col-span-4 rounded-2xl glass-card p-4">
             <div class="flex items-center justify-between mb-3">
               <h3 class="text-xs font-semibold text-white flex items-center gap-2">
@@ -351,7 +377,6 @@
             <div id="route-mini-map" class="w-full h-44 rounded-xl overflow-hidden border border-slate-800 z-10"></div>
           </div>
 
-          <!-- Recent Activity Feed -->
           <div class="lg:col-span-4 rounded-2xl glass-card p-4">
             <div class="flex items-center justify-between mb-3">
               <h3 class="text-xs font-semibold text-white flex items-center gap-2">
@@ -372,19 +397,20 @@
   <!-- ==================== JAVASCRIPT LOGIC ==================== -->
   <script>
     // =========================================================================
-    // 1. SUPABASE CONFIGURATION (এখানে আপনার URL ও Publishable Key বসান)
+    // 1. SUPABASE CONFIGURATION (এখানে আপনার আসল SUPABASE_URL বসান)
     // =========================================================================
-    const SUPABASE_URL = "https://kmpmwsqljcnbuuttuide.supabase.co";
-const SUPABASE_ANON_KEY = "sb_publishable_0-6LGSWXEdOckKggatevKg_nBrBsEs3";
+    const SUPABASE_URL = "https://your-project-id.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_0-6LGSWXEdOckKggatevKg_nBrBsEs3";
 
     const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
       auth: {
         persistSession: true,
-        storage: window.sessionStorage // ট্যাব বন্ধ করলে অটো লগআউট হবে (সিকিউরিটির জন্য)
+        storage: window.sessionStorage
       }
     });
 
     let allRecords = [];
+    let activeDeviceId = null;
     let mainMap, miniMap, mainMarker, accuracyCircle, routePolyline;
     let analyticsChart;
     let idleTimer;
@@ -462,7 +488,7 @@ const SUPABASE_ANON_KEY = "sb_publishable_0-6LGSWXEdOckKggatevKg_nBrBsEs3";
     // =========================================================================
     function initMaps() {
       if (mainMap) return;
-      const defaultCenter = [23.8103, 90.4125]; // Dhaka
+      const defaultCenter = [23.8103, 90.4125];
 
       mainMap = L.map("live-map").setView(defaultCenter, 14);
       L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
@@ -507,7 +533,93 @@ const SUPABASE_ANON_KEY = "sb_publishable_0-6LGSWXEdOckKggatevKg_nBrBsEs3";
     }
 
     // =========================================================================
-    // 5. FETCH & REALTIME STREAM FROM SUPABASE
+    // 5. REMOTE DEVICE CONTROLS (SUPABASE `device_controls` REALTIME SYNC)
+    // =========================================================================
+    async function loadDeviceControlState(deviceId) {
+      if (!deviceId) return;
+      const { data, error } = await supabaseClient
+        .from("device_controls")
+        .select("*")
+        .eq("device_id", deviceId)
+        .maybeSingle();
+
+      if (!error && data) {
+        document.getElementById("ctrl-tracking-enabled").checked = data.tracking_enabled;
+        document.getElementById("ctrl-tracking-mode").value = data.tracking_mode || "AUTO";
+        document.getElementById("tracking-toggle-sub").innerText = data.tracking_enabled ? "Active • Streaming GPS" : "Paused by Admin";
+      }
+    }
+
+    async function sendRemoteControlUpdate() {
+      if (!activeDeviceId) {
+        showControlFeedback("No device selected!", true);
+        return;
+      }
+
+      const trackingEnabled = document.getElementById("ctrl-tracking-enabled").checked;
+      const trackingMode = document.getElementById("ctrl-tracking-mode").value;
+
+      document.getElementById("tracking-toggle-sub").innerText = trackingEnabled ? "Active • Streaming GPS" : "Paused by Admin";
+
+      const { error } = await supabaseClient
+        .from("device_controls")
+        .upsert({
+          device_id: activeDeviceId,
+          tracking_enabled: trackingEnabled,
+          tracking_mode: trackingMode,
+          updated_at: new Date().toISOString()
+        }, { onConflict: "device_id" });
+
+      if (error) {
+        showControlFeedback("Failed: " + error.message, true);
+      } else {
+        showControlFeedback(`Updated (${trackingEnabled ? "ON" : "OFF"} • ${trackingMode})`, false);
+      }
+    }
+
+    async function triggerForcePing() {
+      if (!activeDeviceId) {
+        showControlFeedback("No device selected!", true);
+        return;
+      }
+
+      const btn = document.getElementById("ctrl-ping-btn");
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span>Sending Ping Command...</span>';
+
+      const trackingEnabled = document.getElementById("ctrl-tracking-enabled").checked;
+      const trackingMode = document.getElementById("ctrl-tracking-mode").value;
+
+      const { error } = await supabaseClient
+        .from("device_controls")
+        .upsert({
+          device_id: activeDeviceId,
+          tracking_enabled: trackingEnabled,
+          tracking_mode: trackingMode,
+          force_ping: true,
+          updated_at: new Date().toISOString()
+        }, { onConflict: "device_id" });
+
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fa-solid fa-satellite"></i> <span>Ping Location Now</span>';
+
+      if (error) {
+        showControlFeedback("Error: " + error.message, true);
+      } else {
+        showControlFeedback("Ping command sent to device!", false);
+      }
+    }
+
+    function showControlFeedback(msg, isError) {
+      const el = document.getElementById("control-feedback");
+      el.classList.remove("hidden", "text-emerald-400", "text-rose-400");
+      el.classList.add(isError ? "text-rose-400" : "text-emerald-400");
+      el.innerHTML = `<i class="fa-solid ${isError ? "fa-circle-exclamation" : "fa-check-circle"}"></i> ${msg}`;
+      setTimeout(() => el.classList.add("hidden"), 3500);
+    }
+
+    // =========================================================================
+    // 6. FETCH & REALTIME STREAM FROM SUPABASE
     // =========================================================================
     async function fetchLatestLocations() {
       const { data, error } = await supabaseClient
@@ -524,12 +636,19 @@ const SUPABASE_ANON_KEY = "sb_publishable_0-6LGSWXEdOckKggatevKg_nBrBsEs3";
     }
 
     function subscribeRealtime() {
+      // 1. Listen for new GPS pings
       supabaseClient
         .channel("orbit_crm_realtime")
         .on("postgres_changes", { event: "INSERT", schema: "public", table: "device_locations" }, (payload) => {
           allRecords.unshift(payload.new);
           populateDeviceDropdown(allRecords);
           renderDashboard();
+        })
+        .on("postgres_changes", { event: "*", schema: "public", table: "device_controls" }, (payload) => {
+          if (payload.new && payload.new.device_id === activeDeviceId) {
+            document.getElementById("ctrl-tracking-enabled").checked = payload.new.tracking_enabled;
+            document.getElementById("ctrl-tracking-mode").value = payload.new.tracking_mode || "AUTO";
+          }
         })
         .subscribe();
     }
@@ -564,6 +683,13 @@ const SUPABASE_ANON_KEY = "sb_publishable_0-6LGSWXEdOckKggatevKg_nBrBsEs3";
       if (filtered.length === 0) return;
 
       const latest = filtered[0];
+
+      // Update activeDeviceId & load its remote control state if changed
+      if (activeDeviceId !== latest.device_id) {
+        activeDeviceId = latest.device_id;
+        loadDeviceControlState(activeDeviceId);
+      }
+
       const uniqueIds = [...new Set(allRecords.map(r => r.device_id))];
       const isRecent = (Date.now() - Number(latest.recorded_at)) < 5 * 60 * 1000;
 
@@ -616,7 +742,6 @@ const SUPABASE_ANON_KEY = "sb_publishable_0-6LGSWXEdOckKggatevKg_nBrBsEs3";
       document.getElementById("recent-activity-list").innerHTML = activityHtml;
     }
 
-    // Auto refresh every 30s
     setInterval(fetchLatestLocations, 30000);
     checkSession();
   </script>

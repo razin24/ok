@@ -78,6 +78,10 @@
           <button onclick="switchTab('overview', this)" class="nav-btn nav-active w-full flex items-center gap-3 px-3 py-2.5 rounded-xl font-medium transition text-left">
             <i class="fa-solid fa-house w-4"></i> Overview
           </button>
+          <button onclick="switchTab('stops', this)" class="nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800/50 transition text-left">
+            <span class="flex items-center gap-3"><i class="fa-solid fa-hourglass-half w-4"></i> Stay-Time Stops</span>
+            <span id="stops-count-badge" class="rounded-full bg-cyan-500/20 text-cyan-300 px-1.5 py-0.2 text-[10px] font-bold">0</span>
+          </button>
           <button onclick="switchTab('geofence', this)" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800/50 transition text-left">
             <i class="fa-solid fa-draw-polygon w-4"></i> Geofence Manager
           </button>
@@ -148,8 +152,8 @@
           </div>
 
           <div class="rounded-xl glass-card p-3 flex items-center gap-3">
-            <div class="w-9 h-9 rounded-lg bg-purple-500/15 text-purple-400 flex items-center justify-center"><i class="fa-solid fa-location-crosshairs"></i></div>
-            <div><p id="stat-gps-active" class="text-lg font-bold text-purple-300 leading-none">--</p><p class="text-[10px] text-slate-400 mt-1">GPS Status</p></div>
+            <div class="w-9 h-9 rounded-lg bg-purple-500/15 text-purple-400 flex items-center justify-center"><i class="fa-solid fa-gauge-high"></i></div>
+            <div><p id="stat-speed" class="text-lg font-bold text-purple-300 leading-none">0 km/h</p><p class="text-[10px] text-slate-400 mt-1">Live Speed</p></div>
           </div>
 
           <div class="rounded-xl glass-card p-3 flex items-center gap-3">
@@ -166,7 +170,7 @@
           </div>
         </div>
 
-        <!-- ROW 2: LIVE SATELLITE MAP + DEVICE CONTROLS -->
+        <!-- ROW 2: LIVE SATELLITE MAP + DEVICE DETAILS & CONTROLS -->
         <div class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-3 min-h-0">
 
           <!-- Live Satellite Map -->
@@ -186,30 +190,45 @@
           <div class="lg:col-span-4 rounded-2xl glass-card p-3.5 flex flex-col justify-between overflow-y-auto">
             <div class="space-y-2.5">
               <div class="flex items-center justify-between">
-                <span class="text-cyan-400 text-[11px] font-bold uppercase tracking-wider"><i class="fa-solid fa-mobile-retro mr-1"></i> Device & Controls</span>
+                <span class="text-cyan-400 text-[11px] font-bold uppercase tracking-wider"><i class="fa-solid fa-mobile-retro mr-1"></i> Device & Telemetry</span>
                 <span id="detail-status-badge" class="rounded-full bg-slate-800 px-2 py-0.5 text-[10px] text-slate-400">Waiting</span>
               </div>
 
-              <div class="flex items-center justify-between bg-slate-900/70 rounded-xl p-2.5 border border-slate-800">
-                <div>
-                  <h4 id="detail-device-name" class="text-sm font-bold text-white">No Device Paired</h4>
-                  <p id="detail-device-id" class="text-[10px] font-mono text-slate-400">ID: --</p>
+              <!-- Device Info + Live Speed & Movement Type Badge -->
+              <div class="bg-slate-900/70 rounded-xl p-2.5 border border-slate-800 space-y-2">
+                <div class="flex items-center justify-between">
+                  <div>
+                    <h4 id="detail-device-name" class="text-sm font-bold text-white">No Device Paired</h4>
+                    <p id="detail-device-id" class="text-[10px] font-mono text-slate-400">ID: --</p>
+                  </div>
+                  <div class="text-right text-[10px] font-mono text-slate-300">
+                    <p id="detail-coords">--</p>
+                    <p id="detail-accuracy" class="text-cyan-400">-- m</p>
+                  </div>
                 </div>
-                <div class="text-right text-[10px] font-mono text-slate-300">
-                  <p id="detail-coords">--</p>
-                  <p id="detail-accuracy" class="text-cyan-400">-- m</p>
+
+                <!-- Live Speed & Movement Type Row -->
+                <div class="flex items-center justify-between pt-2 border-t border-slate-800/80 text-xs">
+                  <div class="flex items-center gap-1.5">
+                    <i class="fa-solid fa-gauge text-cyan-400 text-[11px]"></i>
+                    <span class="text-slate-400 text-[11px]">Speed:</span>
+                    <span id="detail-speed" class="font-mono font-bold text-white">0 km/h</span>
+                  </div>
+                  <span id="detail-movement-badge" class="rounded-full bg-slate-800 border border-slate-700 px-2.5 py-0.5 text-[10px] font-bold text-slate-300">
+                    STILL
+                  </span>
                 </div>
               </div>
 
               <!-- Remote Device Controls -->
-              <div class="space-y-2 pt-1">
+              <div class="space-y-2 pt-0.5">
                 <div class="flex items-center justify-between">
                   <span class="text-[10px] font-bold uppercase text-cyan-400">Remote Commands</span>
                   <span id="control-feedback" class="text-[10px] text-emerald-400 hidden">Sent!</span>
                 </div>
 
                 <!-- Toggle Tracking -->
-                <div class="flex items-center justify-between rounded-xl bg-slate-900/90 border border-slate-800 px-3 py-2">
+                <div class="flex items-center justify-between rounded-xl bg-slate-900/90 border border-slate-800 px-3 py-1.5">
                   <div>
                     <p class="text-xs font-semibold text-white">Live Tracking</p>
                     <p id="tracking-toggle-sub" class="text-[10px] text-slate-400">GPS Telemetry Stream</p>
@@ -221,7 +240,7 @@
                 </div>
 
                 <!-- Mode Selector -->
-                <div class="rounded-xl bg-slate-900/90 border border-slate-800 px-3 py-2">
+                <div class="rounded-xl bg-slate-900/90 border border-slate-800 px-3 py-1.5">
                   <select id="ctrl-tracking-mode" onchange="sendRemoteControlUpdate()"
                     class="w-full bg-transparent text-xs text-cyan-300 focus:outline-none">
                     <option value="AUTO" class="bg-slate-900">Mode: AUTO (Smart 20m Adaptive)</option>
@@ -232,7 +251,7 @@
 
                 <!-- Ping Now -->
                 <button type="button" id="ctrl-ping-btn" onclick="triggerForcePing()"
-                  class="w-full rounded-xl bg-cyan-500/15 border border-cyan-400/40 py-2 text-xs font-semibold text-cyan-300 hover:bg-cyan-500 hover:text-slate-950 transition">
+                  class="w-full rounded-xl bg-cyan-500/15 border border-cyan-400/40 py-1.5 text-xs font-semibold text-cyan-300 hover:bg-cyan-500 hover:text-slate-950 transition">
                   <i class="fa-solid fa-satellite mr-1"></i> Ping Location Now
                 </button>
               </div>
@@ -245,16 +264,22 @@
           </div>
         </div>
 
-        <!-- ROW 3: COMPACT ANALYTICS + ROUTE + RECENT ACTIVITY -->
+        <!-- ROW 3: ANALYTICS + STOP & STAY-TIME TIMELINE + RECENT ACTIVITY -->
         <div class="h-36 shrink-0 grid grid-cols-1 lg:grid-cols-12 gap-3">
           <div class="lg:col-span-4 rounded-xl glass-card p-3 flex flex-col">
             <h3 class="text-[11px] font-semibold text-white mb-1"><i class="fa-solid fa-chart-column text-cyan-400 mr-1"></i> 24h Ping Activity</h3>
             <div class="flex-1 min-h-0"><canvas id="analytics-chart"></canvas></div>
           </div>
 
+          <!-- Stop & Stay-Time Timeline Preview Panel -->
           <div class="lg:col-span-4 rounded-xl glass-card p-3 flex flex-col">
-            <h3 class="text-[11px] font-semibold text-white mb-1"><i class="fa-solid fa-route text-cyan-400 mr-1"></i> Recent Route Polyline</h3>
-            <div id="route-mini-map" class="flex-1 w-full rounded-lg overflow-hidden border border-slate-800 z-10"></div>
+            <div class="flex items-center justify-between mb-1">
+              <h3 class="text-[11px] font-semibold text-white"><i class="fa-solid fa-hourglass-half text-amber-400 mr-1"></i> Stop & Stay-Time Timeline</h3>
+              <button onclick="switchTab('stops')" class="text-[10px] text-cyan-400 hover:underline">Full View →</button>
+            </div>
+            <div id="overview-stops-list" class="flex-1 overflow-y-auto space-y-1.5 text-[11px] pr-1">
+              <p class="text-slate-500">No 10m+ stationary stops detected yet.</p>
+            </div>
           </div>
 
           <div class="lg:col-span-4 rounded-xl glass-card p-3 flex flex-col">
@@ -266,7 +291,22 @@
         </div>
       </section>
 
-      <!-- ==================== TAB 2: GEOFENCE MANAGER ==================== -->
+      <!-- ==================== TAB 2: STOP & STAY-TIME TIMELINE (FULL VIEW) ==================== -->
+      <section id="tab-stops" class="tab-panel hidden flex-1 p-4 flex flex-col gap-3 overflow-y-auto">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="text-sm font-bold text-white"><i class="fa-solid fa-hourglass-half text-amber-400 mr-1.5"></i> Stop & Stay-Time Timeline</h3>
+            <p class="text-xs text-slate-400">Automatically detects locations where the device remained within a 30m radius for 10 minutes or longer.</p>
+          </div>
+          <span id="total-stops-summary" class="rounded-xl bg-amber-500/15 border border-amber-500/30 px-3 py-1.5 text-xs font-semibold text-amber-300">0 Stops Recorded</span>
+        </div>
+
+        <div id="full-stops-container" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+          <div class="rounded-2xl glass-card p-4 text-xs text-slate-500">No stationary stops (&ge;10 min within 30m) found in current telemetry records.</div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 3: GEOFENCE MANAGER ==================== -->
       <section id="tab-geofence" class="tab-panel hidden flex-1 p-4 grid grid-cols-1 lg:grid-cols-12 gap-4 overflow-y-auto">
         <div class="lg:col-span-8 rounded-2xl glass-card p-4 flex flex-col min-h-[380px]">
           <div class="flex items-center justify-between mb-2">
@@ -310,7 +350,7 @@
         </div>
       </section>
 
-      <!-- ==================== TAB 3: LOCATION HISTORY ==================== -->
+      <!-- ==================== TAB 4: LOCATION HISTORY ==================== -->
       <section id="tab-history" class="tab-panel hidden flex-1 p-4 flex flex-col gap-3 overflow-y-auto">
         <div class="flex items-center justify-between">
           <h3 class="text-sm font-bold text-white">Location Records (Supabase Live)</h3>
@@ -326,18 +366,20 @@
                 <th class="p-3">Device</th>
                 <th class="p-3">Latitude</th>
                 <th class="p-3">Longitude</th>
+                <th class="p-3">Speed (km/h)</th>
+                <th class="p-3">Movement Type</th>
                 <th class="p-3">Accuracy</th>
                 <th class="p-3">Battery</th>
               </tr>
             </thead>
             <tbody id="history-table-body" class="divide-y divide-slate-800/60">
-              <tr><td colspan="6" class="p-4 text-center text-slate-500">No records found.</td></tr>
+              <tr><td colspan="8" class="p-4 text-center text-slate-500">No records found.</td></tr>
             </tbody>
           </table>
         </div>
       </section>
 
-      <!-- ==================== TAB 4: GEOFENCE ALERTS ==================== -->
+      <!-- ==================== TAB 5: GEOFENCE ALERTS ==================== -->
       <section id="tab-alerts" class="tab-panel hidden flex-1 p-4 overflow-y-auto">
         <div class="rounded-2xl glass-card p-4">
           <h3 class="text-sm font-bold text-white mb-3"><i class="fa-solid fa-bell text-amber-400 mr-1.5"></i> Real-Time Entry & Exit Notifications</h3>

@@ -617,3 +617,83 @@ html, body {
         height: 340px;
       }
     }
+/* =========================================================================
+   FIRST-SCREEN VIEWPORT FIT OVERRIDE (styles.css-এর একদম নিচে যুক্ত করুন)
+   ========================================================================= */
+:root {
+  --topbar-h: 46px;
+}
+
+.topbar {
+  height: 46px;
+  padding: 4px 16px;
+}
+
+.topbar .input-ctrl,
+.topbar .select-ctrl,
+.topbar .btn {
+  height: 30px;
+  padding: 4px 10px;
+  font-size: 12px;
+}
+
+.main-content {
+  padding: 10px 16px;
+  gap: 10px;
+}
+
+.tab-panel {
+  gap: 10px;
+}
+
+.kpi-grid {
+  gap: 10px;
+}
+
+.kpi-card {
+  padding: 8px 12px;
+  border-radius: 10px;
+}
+
+.kpi-label {
+  font-size: 9.5px;
+}
+
+.kpi-value {
+  font-size: 16px;
+  margin-top: 2px;
+}
+
+.overview-split {
+  gap: 12px;
+  align-items: stretch;
+}
+
+.overview-split > .card {
+  padding: 10px 12px;
+  gap: 8px !important;
+}
+
+.overview-split .map-wrapper {
+  height: calc(100vh - 185px);
+  min-height: 310px;
+  max-height: 540px;
+}
+
+/* ডান পাশের Device Details ও Remote Controls কার্ডটিও যেন সমান উচ্চতায় ফিট থাকে */
+.overview-split > .card:last-child {
+  font-size: 11.5px;
+  gap: 8px !important;
+}
+
+.overview-split > .card:last-child .btn,
+.overview-split > .card:last-child .select-ctrl {
+  padding: 5px 10px;
+  font-size: 11.5px;
+}
+
+@media (max-width: 1023px) {
+  .overview-split .map-wrapper {
+    height: 330px;
+  }
+}

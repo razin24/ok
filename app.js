@@ -957,20 +957,139 @@ function renderVisitAnalytics() {
 
 function renderReportsBI() {
   const days = Number(document.getElementById("bi-range-select")?.value) || 30;
+  setText("bi-report-period-badge", days === 1 ? "Scope: Today (24h)" : `Scope: Last ${days} Days`);
+
   const cutoff = Date.now() - days * 86400000;
   const scoped = getActiveDeviceRecords().filter(
     (r) => (Number(r.recorded_at) || new Date(r.created_at).getTime()) >= cutoff
   );
 
-  setText("bi-total-records", String(scoped.length));
-  setText("bi-total-geofences", String(state.geofences.length));
-  setText("bi-total-alerts", String(state.alerts.length));
+  // Chronological sort for accurate distance & stop computation
+  const chrono = [...scoped].sort(
+    (a, b) => (Number(a.recorded_at) || 0) - (Number(b.recorded_at) || 0)
+  );
 
+  let totalDistM = 0;
+  let speedSum = 0;
+  let movingSamples = 0;
+  let maxSpeed = 0;
+  let accSum = 0;
+  let accCount = 0;
+  let batSum = 0;
+  let batCount = 0;
+
+  let countVehicle = 0;
+  let countWalking = 0;
+  let countStill = 0;
+  const hourlyBuckets = new Array(24).fill(0);
+
+  for (let i = 0; i < chrono.length; i++) {
+    const r = chrono[i];
+    const spd = Number(r.speed_kmh || 0);
+    if (spd > maxSpeed) maxSpeed = spd;
+    if (spd > 0.5) {
+      speedSum += spd;
+      movingSamples++;
+    }
+
+    if (r.accuracy_meters != null && !isNaN(Number(r.accuracy_meters))) {
+      accSum += Number(r.accuracy_meters);
+      accCount++;
+    }
+    if (r.battery_percent != null && !isNaN(Number(r.battery_percent))) {
+      batSum += Number(r.battery_percent);
+      batCount++;
+    }
+
+    const mv = (r.movement_type || "STILL").toUpperCase();
+    if (mv === "IN_VEHICLE") countVehicle++;
+    else if (mv === "WALKING") countWalking++;
+    else countStill++;
+
+    const ts = Number(r.recorded_at) || new Date(r.created_at).getTime();
+    const bdHourStr = new Date(ts).toLocaleTimeString("en-GB", {
+      timeZone: "Asia/Dhaka",
+      hour: "2-digit",
+      hour12: false
+    });
+    const hr = parseInt(bdHourStr, 10);
+    if (!isNaN(hr) && hr >= 0 && hr < 24) hourlyBuckets[hr]++;
+
+    if (i > 0) {
+      const prev = chrono[i - 1];
+      if (prev.device_id === r.device_id) {
+        const segM = haversineMeters(prev.latitude, prev.longitude, r.latitude, r.longitude);
+        if (segM < 5000) totalDistM += segM; // Guard against extreme GPS jump
+      }
+    }
+  }
+
+  // Stationary Stops calculation inside scoped window
+  const radiusM = Number(state.settings?.stop_radius_m) || 30;
+  const minDurMin = Number(state.settings?.stop_min_duration_min) || 10;
+  let stopCount = 0;
+  let totalStayMins = 0;
+
+  if (chrono.length >= 2) {
+    let sStart = chrono[0];
+    let sLast = chrono[0];
+    for (let i = 1; i < chrono.length; i++) {
+      const curr = chrono[i];
+      if (haversineMeters(sStart.latitude, sStart.longitude, curr.latitude, curr.longitude) <= radiusM) {
+        sLast = curr;
+      } else {
+        const dur = Math.round((Number(sLast.recorded_at) - Number(sStart.recorded_at)) / 60000);
+        if (dur >= minDurMin) {
+          stopCount++;
+          totalStayMins += dur;
+        }
+        sStart = curr;
+        sLast = curr;
+      }
+    }
+    const lastDur = Math.round((Number(sLast.recorded_at) - Number(sStart.recorded_at)) / 60000);
+    if (lastDur >= minDurMin) {
+      stopCount++;
+      totalStayMins += lastDur;
+    }
+  }
+
+  const scopedGeofences = state.activeDeviceId
+    ? state.geofences.filter((g) => g.device_id === state.activeDeviceId)
+    : state.geofences;
+  const scopedAlerts = state.alerts.filter(
+    (a) =>
+      new Date(a.created_at).getTime() >= cutoff &&
+      (!state.activeDeviceId || a.device_id === state.activeDeviceId)
+  );
+
+  // Update 6 KPI Cards
+  setText("bi-total-records", String(scoped.length));
+  setText("bi-avg-daily-pings", `${(scoped.length / Math.max(1, days)).toFixed(1)} pings / day`);
+
+  setText("bi-total-distance", `${(totalDistM / 1000).toFixed(2)} km`);
+  const transitPct = scoped.length > 0 ? Math.round(((countVehicle + countWalking) / scoped.length) * 100) : 0;
+  setText("bi-moving-ratio", `${transitPct}% active transit`);
+
+  const avgSpd = movingSamples > 0 ? speedSum / movingSamples : 0;
+  setText("bi-avg-speed", `${avgSpd.toFixed(1)} km/h`);
+  setText("bi-max-speed", `Peak: ${maxSpeed.toFixed(1)} km/h`);
+
+  setText("bi-total-stops", String(stopCount));
+  setText("bi-stay-duration", `Total stay: ${totalStayMins} mins`);
+
+  setText("bi-total-geofences", String(scopedGeofences.length));
+  setText("bi-total-alerts-sub", `${scopedAlerts.length} triggered alerts`);
+
+  setText("bi-avg-accuracy", accCount > 0 ? `±${Math.round(accSum / accCount)} m` : "-- m");
+  setText("bi-avg-battery", batCount > 0 ? `Avg Battery: ${Math.round(batSum / batCount)}%` : "Avg Battery: --%");
+
+  // Chart 1: Daily Telemetry Volume Trend
   const trendCanvas = document.getElementById("bi-trend-chart");
   if (trendCanvas && window.Chart) {
     if (refs.biTrendChart) refs.biTrendChart.destroy();
     const dailyMap = new Map();
-    [...scoped].reverse().forEach((r) => {
+    chrono.forEach((r) => {
       const d = new Date(Number(r.recorded_at) || r.created_at).toLocaleDateString("en-CA", {
         timeZone: "Asia/Dhaka"
       });
@@ -986,14 +1105,144 @@ function renderReportsBI() {
             label: "Recorded Locations",
             data: Array.from(dailyMap.values()),
             borderColor: "#0891b2",
-            backgroundColor: "rgba(8, 145, 178, 0.1)",
+            backgroundColor: "rgba(8, 145, 178, 0.12)",
+            borderWidth: 2.5,
+            pointBackgroundColor: "#0891b2",
+            pointRadius: 3.5,
             fill: true,
-            tension: 0.25
+            tension: 0.3
           }
         ]
       },
-      options: { responsive: true, maintainAspectRatio: false }
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { grid: { display: false }, ticks: { color: "#64748b", font: { size: 11 } } },
+          y: { beginAtZero: true, grid: { color: "#f1f5f9" }, ticks: { color: "#64748b", font: { size: 11 } } }
+        }
+      }
     });
+  }
+
+  // Chart 2: Movement State Distribution (Donut)
+  const moveCanvas = document.getElementById("bi-movement-chart");
+  if (moveCanvas && window.Chart) {
+    if (refs.biMovementChart) refs.biMovementChart.destroy();
+    refs.biMovementChart = new Chart(moveCanvas, {
+      type: "doughnut",
+      data: {
+        labels: ["In Vehicle", "Walking", "Stationary (Still)"],
+        datasets: [
+          {
+            data: [countVehicle, countWalking, countStill],
+            backgroundColor: ["#0891b2", "#10b981", "#94a3b8"],
+            borderWidth: 2,
+            borderColor: "#ffffff"
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        cutout: "66%",
+        plugins: {
+          legend: {
+            position: "bottom",
+            labels: { color: "#334155", font: { size: 11 }, padding: 12 }
+          }
+        }
+      }
+    });
+  }
+
+  // Chart 3: 24-Hour Activity Distribution (Bar)
+  const hourCanvas = document.getElementById("bi-hourly-chart");
+  if (hourCanvas && window.Chart) {
+    if (refs.biHourlyChart) refs.biHourlyChart.destroy();
+    refs.biHourlyChart = new Chart(hourCanvas, {
+      type: "bar",
+      data: {
+        labels: hourlyBuckets.map((_, h) => `${String(h).padStart(2, "0")}h`),
+        datasets: [
+          {
+            label: "Pings",
+            data: hourlyBuckets,
+            backgroundColor: "#0284c7",
+            borderRadius: 4
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { grid: { display: false }, ticks: { color: "#64748b", font: { size: 10 } } },
+          y: { beginAtZero: true, grid: { color: "#f1f5f9" }, ticks: { color: "#64748b", font: { size: 10 } } }
+        }
+      }
+    });
+  }
+
+  // Table 1: Device Performance Summary
+  const devBody = document.getElementById("bi-device-summary-body");
+  if (devBody) {
+    const devMap = new Map();
+    chrono.forEach((r) => {
+      if (!devMap.has(r.device_id)) devMap.set(r.device_id, []);
+      devMap.get(r.device_id).push(r);
+    });
+
+    if (devMap.size === 0) {
+      devBody.innerHTML = '<tr><td colspan="5" style="padding:14px;text-align:center;color:#64748b;">No device data in selected range.</td></tr>';
+    } else {
+      let devRows = "";
+      devMap.forEach((recs, devId) => {
+        let dMeters = 0;
+        let dMaxSpd = 0;
+        recs.forEach((pt, idx) => {
+          const s = Number(pt.speed_kmh || 0);
+          if (s > dMaxSpd) dMaxSpd = s;
+          if (idx > 0) {
+            const seg = haversineMeters(recs[idx - 1].latitude, recs[idx - 1].longitude, pt.latitude, pt.longitude);
+            if (seg < 5000) dMeters += seg;
+          }
+        });
+        const lastRec = recs[recs.length - 1];
+        devRows += `
+          <tr style="border-bottom: 1px solid #f1f5f9;">
+            <td style="padding: 9px 12px;"><strong>${esc(lastRec.device_name || devId)}</strong><div class="font-mono" style="font-size:10px;color:#64748b;">${esc(devId)}</div></td>
+            <td class="font-mono" style="padding: 9px 12px;">${recs.length}</td>
+            <td class="font-mono" style="padding: 9px 12px; color:#059669; font-weight:600;">${(dMeters / 1000).toFixed(2)} km</td>
+            <td class="font-mono" style="padding: 9px 12px;">${dMaxSpd.toFixed(1)} km/h</td>
+            <td class="font-mono" style="padding: 9px 12px;">${lastRec.battery_percent ?? "--"}%</td>
+          </tr>`;
+      });
+      devBody.innerHTML = devRows;
+    }
+  }
+
+  // Table 2: Configured Geofence Zones Summary
+  const geoBody = document.getElementById("bi-geofence-summary-body");
+  if (geoBody) {
+    if (scopedGeofences.length === 0) {
+      geoBody.innerHTML = '<tr><td colspan="4" style="padding:14px;text-align:center;color:#64748b;">No geofence zones configured.</td></tr>';
+    } else {
+      geoBody.innerHTML = scopedGeofences
+        .map((g) => {
+          const alertCount = scopedAlerts.filter((a) => a.zone_name === g.name).length;
+          return `
+            <tr style="border-bottom: 1px solid #f1f5f9;">
+              <td style="padding: 9px 12px;"><strong>${esc(g.name)}</strong></td>
+              <td class="font-mono" style="padding: 9px 12px;">${g.radius_meters}m</td>
+              <td class="font-mono" style="padding: 9px 12px; color:#0891b2;">${Number(g.latitude).toFixed(4)}, ${Number(g.longitude).toFixed(4)}</td>
+              <td class="font-mono" style="padding: 9px 12px;">${alertCount}</td>
+            </tr>`;
+        })
+        .join("");
+    }
   }
 }
 

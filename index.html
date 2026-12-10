@@ -3478,5 +3478,771 @@
   obs.observe(document.body, { childList: true, subtree: true });
 })();
 </script>
+  <style>
+  .mr-panel {
+    background: linear-gradient(155deg, rgba(11, 20, 36, 0.96), rgba(6, 12, 24, 0.98));
+    border: 1px solid rgba(34, 211, 238, 0.25);
+    border-radius: 16px;
+    padding: 14px;
+    color: #f1f5f9;
+  }
+  .mr-fullscreen {
+    position: fixed !important;
+    inset: 0 !important;
+    z-index: 9999 !important;
+    border-radius: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    background: #050a14 !important;
+    padding: 16px !important;
+  }
+  .mr-fullscreen #mr-route-map {
+    flex: 1 !important;
+    height: auto !important;
+    min-height: 300px !important;
+  }
+  .mr-input {
+    background: #060d1a;
+    border: 1px solid rgba(51, 65, 85, 0.85);
+    color: #e2e8f0;
+    border-radius: 8px;
+    padding: 5px 9px;
+    font-size: 11px;
+    outline: none;
+  }
+  .mr-input:focus {
+    border-color: #22d3ee;
+  }
+  .mr-btn {
+    border-radius: 8px;
+    padding: 5px 10px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    border: 1px solid rgba(51, 65, 85, 0.8);
+    background: #0b1629;
+    color: #cbd5e1;
+    transition: all 0.15s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .mr-btn:hover {
+    border-color: #22d3ee;
+    color: #22d3ee;
+  }
+  .mr-btn-active {
+    background: rgba(6, 182, 212, 0.2) !important;
+    border-color: #22d3ee !important;
+    color: #22d3ee !important;
+  }
+  .mr-stat-box {
+    background: #060d19;
+    border: 1px solid rgba(30, 41, 59, 0.9);
+    border-radius: 10px;
+    padding: 7px 10px;
+  }
+  .mr-slider {
+    -webkit-appearance: none;
+    appearance: none;
+    height: 5px;
+    background: #1e293b;
+    border-radius: 999px;
+    outline: none;
+  }
+  .mr-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #22d3ee;
+    cursor: pointer;
+    border: 2px solid #040811;
+    box-shadow: 0 0 8px rgba(34, 211, 238, 0.7);
+  }
+  .mr-moving-marker {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #22d3ee;
+    border: 3px solid #ffffff;
+    box-shadow: 0 0 14px #22d3ee, 0 0 28px rgba(6, 182, 212, 0.8);
+  }
+</style>
+
+<script>
+(function () {
+  const SB_URL = "https://kmpmwsqljcnbuuttuide.supabase.co";
+  const SB_KEY = "sb_publishable_0-6LGSWXEdOckKggatevKg_nBrBsEs3";
+
+  let mrClient = null;
+  let mrMap = null;
+  let mrLayerGroup = null;
+  let mrMovingMarker = null;
+
+  let mrPoints = []; // Cleaned, chronologically sorted GPS points
+  let mrPlayIndex = 0;
+  let mrIsPlaying = false;
+  let mrSpeedMultiplier = 1;
+  let mrPlayTimer = null;
+
+  const mrFilter = {
+    deviceId: "ALL",
+    range: "24H",
+    customFrom: "",
+    customTo: ""
+  };
+
+  function getClient() {
+    if (!mrClient && window.supabase) {
+      mrClient = window.supabase.createClient(SB_URL, SB_KEY, {
+        auth: { persistSession: true, storage: window.sessionStorage }
+      });
+    }
+    return mrClient;
+  }
+
+  function haversineMeters(lat1, lon1, lat2, lon2) {
+    const R = 6371000;
+    const dLat = ((lat2 - lat1) * Math.PI) / 180;
+    const dLon = ((lon2 - lon1) * Math.PI) / 180;
+    const a =
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos((lat1 * Math.PI) / 180) *
+        Math.cos((lat2 * Math.PI) / 180) *
+        Math.sin(dLon / 2) *
+        Math.sin(dLon / 2);
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  function computeBearing(lat1, lon1, lat2, lon2) {
+    const toRad = (d) => (d * Math.PI) / 180;
+    const toDeg = (r) => (r * 180) / Math.PI;
+    const dLon = toRad(lon2 - lon1);
+    const y = Math.sin(dLon) * Math.cos(toRad(lat2));
+    const x =
+      Math.cos(toRad(lat1)) * Math.sin(toRad(lat2)) -
+      Math.sin(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.cos(dLon);
+    return (toDeg(Math.atan2(y, x)) + 360) % 360;
+  }
+
+  function formatBD(ts) {
+    if (!ts) return "--";
+    return new Date(ts).toLocaleString("en-GB", {
+      timeZone: "Asia/Dhaka",
+      day: "2-digit",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hour12: true
+    });
+  }
+
+  function formatDuration(seconds) {
+    if (!seconds || seconds <= 0) return "0m";
+    const mins = Math.round(seconds / 60);
+    if (mins < 60) return `${mins}m`;
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    return m > 0 ? `${h}h ${m}m` : `${h}h`;
+  }
+
+  function findMovementRouteContainer() {
+    const headings = Array.from(document.querySelectorAll("h1, h2, h3, h4, span, div"));
+    const match = headings.find((el) =>
+      /^Movement Route\s*\(Last 24h\)$/i.test((el.textContent || "").trim())
+    );
+    if (!match) return null;
+    return match.closest(".glass-card, .hud-card, section, div.rounded-2xl, div.rounded-xl") || match.parentElement;
+  }
+
+  async function populateDevices() {
+    const sel = document.getElementById("mr-device-select");
+    const client = getClient();
+    if (!sel || !client) return;
+
+    const { data } = await client
+      .from("device_locations")
+      .select("device_id, device_name")
+      .order("recorded_at", { ascending: false })
+      .limit(300);
+
+    const devices = new Map();
+    (data || []).forEach((r) => {
+      if (r.device_id && !devices.has(r.device_id)) {
+        devices.set(r.device_id, r.device_name || r.device_id);
+      }
+    });
+
+    const headerSelect = document.querySelector("header select");
+    if (headerSelect && headerSelect.value && headerSelect.value !== "ALL" && devices.has(headerSelect.value)) {
+      mrFilter.deviceId = headerSelect.value;
+    } else if (mrFilter.deviceId === "ALL" && devices.size > 0) {
+      mrFilter.deviceId = Array.from(devices.keys())[0];
+    }
+
+    sel.innerHTML = "";
+    if (devices.size === 0) {
+      sel.innerHTML = '<option value="">No Paired Devices</option>';
+      return;
+    }
+
+    devices.forEach((name, id) => {
+      const opt = document.createElement("option");
+      opt.value = id;
+      opt.textContent = `${name} (${id})`;
+      sel.appendChild(opt);
+    });
+
+    if (devices.has(mrFilter.deviceId)) {
+      sel.value = mrFilter.deviceId;
+    }
+  }
+
+  function initRouteMap() {
+    const mapDiv = document.getElementById("mr-route-map");
+    if (!mapDiv || !window.L || mrMap) return;
+
+    mrMap = L.map("mr-route-map", { zoomControl: true }).setView([22.70601, 90.37114], 15);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      maxZoom: 19,
+      attribution: "&copy; OpenStreetMap"
+    }).addTo(mrMap);
+
+    mrLayerGroup = L.layerGroup().addTo(mrMap);
+  }
+
+  async function loadMovementRoute() {
+    stopPlayback();
+    const stateOverlay = document.getElementById("mr-state-overlay");
+    const client = getClient();
+    if (!client) return;
+
+    if (!mrFilter.deviceId) {
+      showOverlayState("empty", "No device selected. Pair a device to view its movement route.");
+      resetStats();
+      return;
+    }
+
+    showOverlayState("loading", "Loading recorded GPS route...");
+
+    try {
+      const now = Date.now();
+      let startMs = now - 24 * 3600 * 1000;
+      let endMs = now;
+
+      if (mrFilter.range === "1H") startMs = now - 1 * 3600 * 1000;
+      else if (mrFilter.range === "6H") startMs = now - 6 * 3600 * 1000;
+      else if (mrFilter.range === "12H") startMs = now - 12 * 3600 * 1000;
+      else if (mrFilter.range === "24H") startMs = now - 24 * 3600 * 1000;
+      else if (mrFilter.range === "CUSTOM") {
+        if (mrFilter.customFrom) startMs = new Date(mrFilter.customFrom).getTime();
+        if (mrFilter.customTo) endMs = new Date(mrFilter.customTo).getTime();
+      }
+
+      const { data, error } = await client
+        .from("device_locations")
+        .select("device_id, device_name, latitude, longitude, speed_kmh, accuracy_meters, recorded_at, created_at")
+        .eq("device_id", mrFilter.deviceId)
+        .gte("recorded_at", startMs)
+        .lte("recorded_at", endMs)
+        .order("recorded_at", { ascending: true })
+        .limit(1500);
+
+      if (error) throw error;
+
+      // Clean & validate GPS records chronologically
+      const rawSorted = (data || [])
+        .map((r) => ({
+          lat: Number(r.latitude),
+          lng: Number(r.longitude),
+          speed: Number(r.speed_kmh || 0),
+          accuracy: r.accuracy_meters != null ? Number(r.accuracy_meters) : null,
+          ts: Number(r.recorded_at) || new Date(r.created_at).getTime()
+        }))
+        .filter((p) => !isNaN(p.lat) && !isNaN(p.lng) && p.lat >= -90 && p.lat <= 90 && p.lng >= -180 && p.lng <= 180)
+        .filter((p) => p.accuracy === null || p.accuracy <= 120) // Filter out severe GPS drift
+        .sort((a, b) => a.ts - b.ts);
+
+      // Deduplicate identical consecutive coordinates (< 3 meters jitter)
+      const cleaned = [];
+      for (let i = 0; i < rawSorted.length; i++) {
+        const curr = rawSorted[i];
+        if (cleaned.length === 0) {
+          cleaned.push(curr);
+        } else {
+          const prev = cleaned[cleaned.length - 1];
+          const dist = haversineMeters(prev.lat, prev.lng, curr.lat, curr.lng);
+          if (dist >= 3 || i === rawSorted.length - 1) {
+            cleaned.push(curr);
+          }
+        }
+      }
+
+      mrPoints = cleaned;
+
+      if (mrPoints.length === 0) {
+        if (mrLayerGroup) mrLayerGroup.clearLayers();
+        if (mrMovingMarker && mrMap) {
+          mrMap.removeLayer(mrMovingMarker);
+          mrMovingMarker = null;
+        }
+        resetStats();
+        updateSliderUI();
+        showOverlayState("empty", "No GPS movement records found for the selected device and time range.");
+        return;
+      }
+
+      if (stateOverlay) stateOverlay.classList.add("hidden");
+      calculateAndRenderStats(mrPoints);
+      renderRouteOnMap(mrPoints);
+      mrPlayIndex = 0;
+      updateSliderUI();
+      positionMovingMarker(0);
+    } catch (err) {
+      showOverlayState("error", "Failed to load GPS route: " + (err.message || "Query error"));
+    }
+  }
+
+  function showOverlayState(type, message) {
+    const overlay = document.getElementById("mr-state-overlay");
+    const iconEl = document.getElementById("mr-state-icon");
+    const textEl = document.getElementById("mr-state-text");
+    if (!overlay) return;
+
+    overlay.classList.remove("hidden");
+    if (textEl) textEl.textContent = message;
+    if (iconEl) {
+      if (type === "loading") {
+        iconEl.className = "fa-solid fa-spinner fa-spin text-cyan-400 text-xl";
+      } else if (type === "error") {
+        iconEl.className = "fa-solid fa-triangle-exclamation text-rose-400 text-xl";
+      } else {
+        iconEl.className = "fa-solid fa-route text-slate-400 text-xl";
+      }
+    }
+  }
+
+  function resetStats() {
+    setText("mr-stat-dist", "0.00 km");
+    setText("mr-stat-avg-speed", "0.0 km/h");
+    setText("mr-stat-max-speed", "0.0 km/h");
+    setText("mr-stat-moving-time", "0m");
+    setText("mr-stat-points", "0");
+    setText("mr-stat-first-ts", "--");
+    setText("mr-stat-last-ts", "--");
+  }
+
+  function calculateAndRenderStats(points) {
+    let totalDistMeters = 0;
+    let movingSeconds = 0;
+    let maxSpeed = 0;
+    let speedSum = 0;
+    let speedCount = 0;
+
+    for (let i = 0; i < points.length; i++) {
+      const pt = points[i];
+      if (pt.speed > maxSpeed) maxSpeed = pt.speed;
+      if (pt.speed > 0.5) {
+        speedSum += pt.speed;
+        speedCount++;
+      }
+
+      if (i > 0) {
+        const prev = points[i - 1];
+        const segDist = haversineMeters(prev.lat, prev.lng, pt.lat, pt.lng);
+        const segSec = Math.max(0, (pt.ts - prev.ts) / 1000);
+
+        // Ignore unrealistic teleport jumps (> 180 km/h)
+        const impliedKmh = segSec > 0 ? (segDist / 1000) / (segSec / 3600) : 0;
+        if (impliedKmh <= 180) {
+          totalDistMeters += segDist;
+          if ((segDist >= 10 || pt.speed >= 1.2) && segSec <= 1800) {
+            movingSeconds += segSec;
+          }
+        }
+      }
+    }
+
+    const totalKm = totalDistMeters / 1000;
+    const avgSpeed =
+      speedCount > 0
+        ? speedSum / speedCount
+        : movingSeconds > 0
+        ? totalKm / (movingSeconds / 3600)
+        : 0;
+
+    setText("mr-stat-dist", `${totalKm.toFixed(2)} km`);
+    setText("mr-stat-avg-speed", `${avgSpeed.toFixed(1)} km/h`);
+    setText("mr-stat-max-speed", `${maxSpeed.toFixed(1)} km/h`);
+    setText("mr-stat-moving-time", formatDuration(movingSeconds));
+    setText("mr-stat-points", String(points.length));
+    setText("mr-stat-first-ts", formatBD(points[0].ts));
+    setText("mr-stat-last-ts", formatBD(points[points.length - 1].ts));
+  }
+
+  function buildPointPopupHTML(pt, label) {
+    return `
+      <div style="font-family:Inter,sans-serif;font-size:11px;line-height:1.5;min-width:175px;">
+        <div style="font-weight:700;color:#22d3ee;margin-bottom:3px;">${label}</div>
+        <div><b>Time:</b> ${formatBD(pt.ts)}</div>
+        <div><b>Lat / Lng:</b> ${pt.lat.toFixed(5)}, ${pt.lng.toFixed(5)}</div>
+        <div><b>Speed:</b> ${pt.speed.toFixed(1)} km/h</div>
+        ${pt.accuracy !== null ? `<div><b>Accuracy:</b> ±${Math.round(pt.accuracy)} m</div>` : ""}
+      </div>`;
+  }
+
+  function renderRouteOnMap(points) {
+    initRouteMap();
+    if (!mrMap || !mrLayerGroup) return;
+
+    mrLayerGroup.clearLayers();
+    const latLngs = points.map((p) => [p.lat, p.lng]);
+
+    // 1. Cyan/Teal Route Polyline
+    const polyline = L.polyline(latLngs, {
+      color: "#14b8a6",
+      weight: 4.5,
+      opacity: 0.92,
+      lineJoin: "round",
+      lineCap: "round"
+    }).addTo(mrLayerGroup);
+
+    // 2. Directional Arrows along route segments
+    const arrowStep = Math.max(1, Math.floor(points.length / 18));
+    for (let i = 0; i < points.length - 1; i += arrowStep) {
+      const p1 = points[i];
+      const p2 = points[i + 1];
+      if (haversineMeters(p1.lat, p1.lng, p2.lat, p2.lng) < 15) continue;
+
+      const midLat = (p1.lat + p2.lat) / 2;
+      const midLng = (p1.lng + p2.lng) / 2;
+      const angle = computeBearing(p1.lat, p1.lng, p2.lat, p2.lng);
+
+      const arrowIcon = L.divIcon({
+        className: "",
+        html: `<div style="transform:rotate(${angle}deg);color:#22d3ee;font-size:12px;text-shadow:0 0 4px #040811;line-height:1;"><i class="fa-solid fa-chevron-up"></i></div>`,
+        iconSize: [14, 14],
+        iconAnchor: [7, 7]
+      });
+      L.marker([midLat, midLng], { icon: arrowIcon, interactive: false }).addTo(mrLayerGroup);
+    }
+
+    // 3. Intermediate Clickable GPS Points
+    points.forEach((pt, idx) => {
+      if (idx === 0 || idx === points.length - 1) return;
+      L.circleMarker([pt.lat, pt.lng], {
+        radius: 4,
+        color: "#0e7490",
+        weight: 1.5,
+        fillColor: "#22d3ee",
+        fillOpacity: 0.85
+      })
+        .bindPopup(buildPointPopupHTML(pt, `Waypoint #${idx + 1}`))
+        .addTo(mrLayerGroup);
+    });
+
+    // 4. Distinct Start Point Marker
+    const startPt = points[0];
+    const startIcon = L.divIcon({
+      className: "",
+      html: `<div style="background:#10b981;color:#040811;font-weight:800;font-size:10px;padding:2px 6px;border-radius:6px;border:2px solid #ffffff;box-shadow:0 2px 8px rgba(0,0,0,0.6);white-space:nowrap;">START</div>`,
+      iconSize: [46, 20],
+      iconAnchor: [23, 10]
+    });
+    L.marker([startPt.lat, startPt.lng], { icon: startIcon })
+      .bindPopup(buildPointPopupHTML(startPt, "Start Point"))
+      .addTo(mrLayerGroup);
+
+    // 5. Distinct End Point Marker
+    const endPt = points[points.length - 1];
+    const endIcon = L.divIcon({
+      className: "",
+      html: `<div style="background:#f43f5e;color:#ffffff;font-weight:800;font-size:10px;padding:2px 6px;border-radius:6px;border:2px solid #ffffff;box-shadow:0 2px 8px rgba(0,0,0,0.6);white-space:nowrap;">END</div>`,
+      iconSize: [38, 20],
+      iconAnchor: [19, 10]
+    });
+    L.marker([endPt.lat, endPt.lng], { icon: endIcon })
+      .bindPopup(buildPointPopupHTML(endPt, "End Point"))
+      .addTo(mrLayerGroup);
+
+    // 6. Auto-fit bounds to route
+    setTimeout(() => {
+      mrMap.invalidateSize();
+      if (latLngs.length > 1) {
+        mrMap.fitBounds(polyline.getBounds(), { padding: [32, 32] });
+      } else {
+        mrMap.setView(latLngs[0], 16);
+      }
+    }, 100);
+  }
+
+  // =========================================================================
+  // ROUTE PLAYBACK ENGINE
+  // =========================================================================
+  function positionMovingMarker(index) {
+    if (!mrMap || mrPoints.length === 0) return;
+    const pt = mrPoints[index];
+    if (!pt) return;
+
+    if (!mrMovingMarker) {
+      const icon = L.divIcon({
+        className: "",
+        html: '<div class="mr-moving-marker"></div>',
+        iconSize: [20, 20],
+        iconAnchor: [10, 10]
+      });
+      mrMovingMarker = L.marker([pt.lat, pt.lng], { icon, zIndexOffset: 1000 }).addTo(mrMap);
+    } else {
+      mrMovingMarker.setLatLng([pt.lat, pt.lng]);
+    }
+
+    mrMovingMarker.bindPopup(buildPointPopupHTML(pt, `Playback (${index + 1}/${mrPoints.length})`));
+    setText("mr-playback-ts", `${formatBD(pt.ts)} • ${pt.speed.toFixed(1)} km/h`);
+  }
+
+  function updateSliderUI() {
+    const slider = document.getElementById("mr-timeline-slider");
+    const counter = document.getElementById("mr-point-counter");
+    if (slider) {
+      slider.max = Math.max(0, mrPoints.length - 1);
+      slider.value = mrPlayIndex;
+      slider.disabled = mrPoints.length <= 1;
+    }
+    if (counter) {
+      counter.textContent = mrPoints.length > 0 ? `${mrPlayIndex + 1} / ${mrPoints.length}` : "0 / 0";
+    }
+  }
+
+  function startPlayback() {
+    if (mrPoints.length < 2) return;
+    if (mrPlayIndex >= mrPoints.length - 1) {
+      mrPlayIndex = 0;
+    }
+    mrIsPlaying = true;
+    updatePlayButtonUI();
+
+    clearInterval(mrPlayTimer);
+    const intervalMs = Math.max(120, Math.round(700 / mrSpeedMultiplier));
+
+    mrPlayTimer = setInterval(() => {
+      if (mrPlayIndex < mrPoints.length - 1) {
+        mrPlayIndex++;
+        positionMovingMarker(mrPlayIndex);
+        updateSliderUI();
+      } else {
+        stopPlayback();
+      }
+    }, intervalMs);
+  }
+
+  function stopPlayback() {
+    mrIsPlaying = false;
+    clearInterval(mrPlayTimer);
+    updatePlayButtonUI();
+  }
+
+  function updatePlayButtonUI() {
+    const btn = document.getElementById("mr-btn-play");
+    if (!btn) return;
+    btn.innerHTML = mrIsPlaying
+      ? '<i class="fa-solid fa-pause"></i> Pause'
+      : '<i class="fa-solid fa-play"></i> Play';
+  }
+
+  function setText(id, val) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = val;
+  }
+
+  async function buildMovementRouteEnhancement() {
+    const targetBox = findMovementRouteContainer();
+    if (!targetBox || document.getElementById("mr-enhanced-root")) return;
+
+    targetBox.innerHTML = `
+      <div id="mr-enhanced-root" class="mr-panel space-y-3">
+        <!-- Header & Filters -->
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
+          <div class="flex items-center gap-2">
+            <i class="fa-solid fa-route text-cyan-400 text-xs"></i>
+            <h3 class="text-xs font-bold uppercase tracking-wider text-white">Interactive Movement Route</h3>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1.5">
+            <select id="mr-device-select" class="mr-input max-w-[165px]">
+              <option value="">Loading devices...</option>
+            </select>
+
+            <div class="flex items-center gap-1">
+              <button type="button" data-range="1H" class="mr-range-btn mr-btn">1H</button>
+              <button type="button" data-range="6H" class="mr-range-btn mr-btn">6H</button>
+              <button type="button" data-range="12H" class="mr-range-btn mr-btn">12H</button>
+              <button type="button" data-range="24H" class="mr-range-btn mr-btn mr-btn-active">24H</button>
+              <button type="button" data-range="CUSTOM" class="mr-range-btn mr-btn">Custom</button>
+            </div>
+
+            <button type="button" id="mr-btn-fullscreen" title="Fullscreen Map" class="mr-btn">
+              <i class="fa-solid fa-expand"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Custom Date Range Bar (Hidden unless Custom selected) -->
+        <div id="mr-custom-range-bar" class="hidden flex flex-wrap items-center gap-2 bg-[#060d19] border border-slate-800 rounded-xl p-2 text-xs">
+          <span class="text-slate-400 text-[11px]">From:</span>
+          <input type="datetime-local" id="mr-custom-from" class="mr-input" />
+          <span class="text-slate-400 text-[11px]">To:</span>
+          <input type="datetime-local" id="mr-custom-to" class="mr-input" />
+          <button type="button" id="mr-apply-custom" class="mr-btn mr-btn-active">Apply Range</button>
+        </div>
+
+        <!-- Interactive Map Container -->
+        <div class="relative w-full h-[260px] rounded-xl overflow-hidden border border-cyan-500/30">
+          <div id="mr-route-map" class="w-full h-full z-10"></div>
+          <div id="mr-state-overlay" class="hidden absolute inset-0 z-20 bg-[#050a14]/90 backdrop-blur-sm flex flex-col items-center justify-center p-4 text-center gap-2">
+            <i id="mr-state-icon" class="fa-solid fa-route text-slate-400 text-xl"></i>
+            <p id="mr-state-text" class="text-xs text-slate-300 max-w-xs">Loading route...</p>
+          </div>
+        </div>
+
+        <!-- Route Playback Bar -->
+        <div class="bg-[#060d19] border border-slate-800 rounded-xl p-2.5 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5">
+              <button type="button" id="mr-btn-play" class="mr-btn mr-btn-active">
+                <i class="fa-solid fa-play"></i> Play
+              </button>
+              <button type="button" id="mr-btn-replay" class="mr-btn">
+                <i class="fa-solid fa-rotate-left"></i> Replay
+              </button>
+              <div class="flex items-center gap-1 ml-1">
+                <button type="button" data-speed="1" class="mr-speed-btn mr-btn mr-btn-active px-2">1x</button>
+                <button type="button" data-speed="2" class="mr-speed-btn mr-btn px-2">2x</button>
+                <button type="button" data-speed="4" class="mr-speed-btn mr-btn px-2">4x</button>
+              </div>
+            </div>
+            <div class="text-[11px] font-mono text-cyan-300" id="mr-playback-ts">--</div>
+          </div>
+
+          <div class="flex items-center gap-2.5">
+            <input type="range" id="mr-timeline-slider" min="0" max="0" value="0" class="mr-slider flex-1" />
+            <span id="mr-point-counter" class="text-[10px] font-mono text-slate-400 shrink-0">0 / 0</span>
+          </div>
+        </div>
+
+        <!-- Route Statistics Grid -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 text-xs">
+          <div class="mr-stat-box">
+            <span class="block text-[10px] text-slate-400">Distance</span>
+            <strong id="mr-stat-dist" class="font-mono text-cyan-300">0.00 km</strong>
+          </div>
+          <div class="mr-stat-box">
+            <span class="block text-[10px] text-slate-400">Avg Speed</span>
+            <strong id="mr-stat-avg-speed" class="font-mono text-white">0.0 km/h</strong>
+          </div>
+          <div class="mr-stat-box">
+            <span class="block text-[10px] text-slate-400">Max Speed</span>
+            <strong id="mr-stat-max-speed" class="font-mono text-amber-300">0.0 km/h</strong>
+          </div>
+          <div class="mr-stat-box">
+            <span class="block text-[10px] text-slate-400">Moving Time</span>
+            <strong id="mr-stat-moving-time" class="font-mono text-emerald-400">0m</strong>
+          </div>
+          <div class="mr-stat-box">
+            <span class="block text-[10px] text-slate-400">GPS Points</span>
+            <strong id="mr-stat-points" class="font-mono text-white">0</strong>
+          </div>
+          <div class="mr-stat-box">
+            <span class="block text-[10px] text-slate-400">First Point</span>
+            <strong id="mr-stat-first-ts" class="font-mono text-[10px] text-slate-200 block truncate">--</strong>
+          </div>
+          <div class="mr-stat-box">
+            <span class="block text-[10px] text-slate-400">Last Point</span>
+            <strong id="mr-stat-last-ts" class="font-mono text-[10px] text-slate-200 block truncate">--</strong>
+          </div>
+        </div>
+      </div>
+    `;
+
+    // Bind Device Selector
+    document.getElementById("mr-device-select").onchange = (e) => {
+      mrFilter.deviceId = e.target.value;
+      loadMovementRoute();
+    };
+
+    // Bind Time Range Buttons
+    document.querySelectorAll(".mr-range-btn").forEach((btn) => {
+      btn.onclick = () => {
+        document.querySelectorAll(".mr-range-btn").forEach((b) => b.classList.remove("mr-btn-active"));
+        btn.classList.add("mr-btn-active");
+        mrFilter.range = btn.dataset.range;
+        const customBar = document.getElementById("mr-custom-range-bar");
+        if (mrFilter.range === "CUSTOM") {
+          customBar.classList.remove("hidden");
+        } else {
+          customBar.classList.add("hidden");
+          loadMovementRoute();
+        }
+      };
+    });
+
+    document.getElementById("mr-apply-custom").onclick = () => {
+      mrFilter.customFrom = document.getElementById("mr-custom-from").value;
+      mrFilter.customTo = document.getElementById("mr-custom-to").value;
+      loadMovementRoute();
+    };
+
+    // Bind Fullscreen Toggle
+    document.getElementById("mr-btn-fullscreen").onclick = () => {
+      const root = document.getElementById("mr-enhanced-root");
+      const btn = document.getElementById("mr-btn-fullscreen");
+      root.classList.toggle("mr-fullscreen");
+      const isFull = root.classList.contains("mr-fullscreen");
+      btn.innerHTML = isFull ? '<i class="fa-solid fa-compress"></i>' : '<i class="fa-solid fa-expand"></i>';
+      if (mrMap) setTimeout(() => mrMap.invalidateSize(), 150);
+    };
+
+    // Bind Playback Controls
+    document.getElementById("mr-btn-play").onclick = () => {
+      if (mrIsPlaying) stopPlayback();
+      else startPlayback();
+    };
+
+    document.getElementById("mr-btn-replay").onclick = () => {
+      stopPlayback();
+      mrPlayIndex = 0;
+      positionMovingMarker(0);
+      updateSliderUI();
+      startPlayback();
+    };
+
+    document.querySelectorAll(".mr-speed-btn").forEach((btn) => {
+      btn.onclick = () => {
+        document.querySelectorAll(".mr-speed-btn").forEach((b) => b.classList.remove("mr-btn-active"));
+        btn.classList.add("mr-btn-active");
+        mrSpeedMultiplier = Number(btn.dataset.speed) || 1;
+        if (mrIsPlaying) startPlayback();
+      };
+    });
+
+    document.getElementById("mr-timeline-slider").oninput = (e) => {
+      stopPlayback();
+      mrPlayIndex = Number(e.target.value) || 0;
+      positionMovingMarker(mrPlayIndex);
+      updateSliderUI();
+    };
+
+    initRouteMap();
+    await populateDevices();
+    await loadMovementRoute();
+  }
+
+  window.addEventListener("load", () => setTimeout(buildMovementRouteEnhancement, 1000));
+  const obs = new MutationObserver(() => buildMovementRouteEnhancement());
+  obs.observe(document.body, { childList: true, subtree: true });
+})();
+</script>
 </body>
 </html>

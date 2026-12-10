@@ -4,6 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>ORBIT Intelligence | Location Intelligence CRM</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%23050a14' stroke='%2322d3ee' stroke-width='3'/><circle cx='16' cy='16' r='5' fill='%2322d3ee'/></svg>" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -639,40 +641,66 @@
 
         <!-- 1. OVERVIEW TAB -->
         <section id="tab-overview" class="tab-panel">
-          <div class="kpi-grid">
-            <div class="kpi-card">
-              <div class="kpi-label">Total Devices</div>
-              <div id="stat-total-devices" class="kpi-value font-mono">0</div>
+          <!-- Witty Live Telemetry Banner -->
+          <div class="card" style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 16px; border-left: 3px solid var(--accent-cyan); background: linear-gradient(90deg, rgba(14,165,233,0.12), rgba(13,21,38,0.95));">
+            <div style="display: flex; align-items: center; gap: 10px; min-width: 0;">
+              <span style="background: rgba(34,211,238,0.15); color: #22d3ee; padding: 6px 8px; border-radius: 8px; font-size: 13px;">
+                <i class="fa-solid fa-satellite-dish"></i>
+              </span>
+              <div style="min-width: 0;">
+                <div style="font-size: 11px; font-weight: 700; color: #22d3ee; letter-spacing: 0.04em; text-transform: uppercase;">ORBIT Field Briefing</div>
+                <div id="overview-witty-status" style="font-size: 12.5px; color: #e2e8f0;">Scanning satellite lock... Target telemetry standing by.</div>
+              </div>
             </div>
-            <div class="kpi-card">
-              <div class="kpi-label">Online Devices</div>
-              <div id="stat-online-devices" class="kpi-value font-mono" style="color: #34d399;">0</div>
-            </div>
-            <div class="kpi-card">
-              <div class="kpi-label">Offline Devices</div>
-              <div id="stat-offline-devices" class="kpi-value font-mono" style="color: #fb7185;">0</div>
-            </div>
-            <div class="kpi-card">
-              <div class="kpi-label">Current Speed</div>
-              <div id="stat-speed" class="kpi-value font-mono" style="color: #22d3ee;">0.0 km/h</div>
-            </div>
-            <div class="kpi-card">
-              <div class="kpi-label">Battery</div>
-              <div id="stat-battery" class="kpi-value font-mono">--%</div>
-            </div>
-            <div class="kpi-card">
-              <div class="kpi-label">Last Update</div>
-              <div id="stat-last-update" class="kpi-value font-mono" style="font-size: 14px;">--</div>
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <button type="button" id="btn-copy-coords" class="btn" title="Copy Coordinates">
+                <i class="fa-regular fa-copy"></i> Copy Lat/Lng
+              </button>
             </div>
           </div>
 
+          <!-- 6 KPI Cards -->
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <div class="kpi-label"><i class="fa-solid fa-mobile-screen" style="color: #94a3b8; margin-right: 4px;"></i> Total Devices</div>
+              <div id="stat-total-devices" class="kpi-value font-mono">0</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label"><i class="fa-solid fa-signal" style="color: #34d399; margin-right: 4px;"></i> Online Devices</div>
+              <div id="stat-online-devices" class="kpi-value font-mono" style="color: #34d399;">0</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label"><i class="fa-solid fa-power-off" style="color: #fb7185; margin-right: 4px;"></i> Offline Devices</div>
+              <div id="stat-offline-devices" class="kpi-value font-mono" style="color: #fb7185;">0</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label"><i class="fa-solid fa-gauge-high" style="color: #22d3ee; margin-right: 4px;"></i> Current Speed</div>
+              <div id="stat-speed" class="kpi-value font-mono" style="color: #22d3ee;">0.0 km/h</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label"><i class="fa-solid fa-battery-three-quarters" style="color: #fbbf24; margin-right: 4px;"></i> Battery</div>
+              <div id="stat-battery" class="kpi-value font-mono">--%</div>
+              <div style="width: 100%; height: 4px; background: #1e293b; border-radius: 99px; margin-top: 6px; overflow: hidden;">
+                <div id="stat-battery-bar" style="width: 0%; height: 100%; background: #10b981; transition: width 0.3s ease;"></div>
+              </div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label"><i class="fa-regular fa-clock" style="color: #a78bfa; margin-right: 4px;"></i> Last Update</div>
+              <div id="stat-last-update" class="kpi-value font-mono" style="font-size: 15px;">--</div>
+            </div>
+          </div>
+
+          <!-- Main Split: Full-Bleed Live Map + Device Control Card -->
           <div class="overview-split">
-            <div class="card" style="display: flex; flex-direction: column; gap: 10px;">
-              <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
-                <strong style="font-size: 13px;">Live Location Map</strong>
+            <div class="card" style="display: flex; flex-direction: column; gap: 12px;">
+              <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;">
+                <div style="display: flex; align-items: center; gap: 8px;">
+                  <strong style="font-size: 14px;">Live Location Map</strong>
+                  <span style="font-size: 11px; color: #64748b;">OpenStreetMap + OSRM Road Snap</span>
+                </div>
                 <div style="display: flex; gap: 6px;">
-                  <button type="button" id="btn-go-live" class="btn btn-primary">Go Live</button>
-                  <button type="button" id="btn-center-map" class="btn">Locate Now</button>
+                  <button type="button" id="btn-go-live" class="btn btn-primary"><i class="fa-solid fa-crosshairs"></i> Go Live</button>
+                  <button type="button" id="btn-center-map" class="btn"><i class="fa-solid fa-location-arrow"></i> Locate Now</button>
                 </div>
               </div>
               <div class="map-wrapper">
@@ -680,40 +708,67 @@
               </div>
             </div>
 
-            <div class="card" style="display: flex; flex-direction: column; gap: 10px;">
-              <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(51,65,85,0.7); padding-bottom: 8px;">
-                <strong style="font-size: 13px;">Device Details</strong>
-                <span id="detail-status-badge" style="font-size: 11px; font-weight: 700;">Offline</span>
+            <div class="card" style="display: flex; flex-direction: column; justify-content: space-between; gap: 12px;">
+              <div style="display: flex; flex-direction: column; gap: 10px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-subtle); padding-bottom: 8px;">
+                  <strong style="font-size: 13.5px;">Device Details</strong>
+                  <span id="detail-status-badge" style="font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: rgba(244,63,94,0.15);">Offline</span>
+                </div>
+                <div>
+                  <div id="detail-device-name" style="font-size: 16px; font-weight: 700; color: #ffffff;">--</div>
+                  <div id="detail-device-id" class="font-mono" style="font-size: 11px; color: #22d3ee;">ID: --</div>
+                  <div id="detail-coords" class="font-mono" style="font-size: 11.5px; color: #94a3b8; margin-top: 3px;">0.00000, 0.00000</div>
+                </div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 12px; background: rgba(6,11,22,0.65); padding: 10px; border-radius: 8px; border: 1px solid var(--border-subtle);">
+                  <div><span style="color: #64748b; font-size: 10.5px; display: block;">ACCURACY</span><strong id="detail-accuracy" class="font-mono">--</strong></div>
+                  <div><span style="color: #64748b; font-size: 10.5px; display: block;">SPEED</span><strong id="detail-speed" class="font-mono">--</strong></div>
+                  <div><span style="color: #64748b; font-size: 10.5px; display: block;">MOVEMENT</span><strong id="detail-movement" style="color: #34d399;">--</strong></div>
+                  <div><span style="color: #64748b; font-size: 10.5px; display: block;">DEVICE MODEL</span><strong id="detail-model">--</strong></div>
+                </div>
+                <div id="detail-last-sync" class="font-mono" style="font-size: 11px; color: #94a3b8;">Last sync: --</div>
+                <a id="open-google-maps-btn" href="#" target="_blank" rel="noopener noreferrer" class="btn" style="width: 100%;">
+                  <i class="fa-solid fa-up-right-from-square"></i> Open in Google Maps
+                </a>
               </div>
-              <div>
-                <div id="detail-device-name" style="font-size: 15px; font-weight: 700;">--</div>
-                <div id="detail-device-id" class="font-mono" style="font-size: 11px; color: #22d3ee;">ID: --</div>
-                <div id="detail-coords" class="font-mono" style="font-size: 11px; color: #94a3b8; margin-top: 2px;">0.00000, 0.00000</div>
-              </div>
-              <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 11.5px;">
-                <div><span style="color: #94a3b8; display: block;">Accuracy</span><strong id="detail-accuracy" class="font-mono">--</strong></div>
-                <div><span style="color: #94a3b8; display: block;">Speed</span><strong id="detail-speed" class="font-mono">--</strong></div>
-                <div><span style="color: #94a3b8; display: block;">Movement</span><strong id="detail-movement">--</strong></div>
-                <div><span style="color: #94a3b8; display: block;">Device Model</span><strong id="detail-model">--</strong></div>
-              </div>
-              <div id="detail-last-sync" class="font-mono" style="font-size: 11px; color: #94a3b8;">Last sync: --</div>
-              <a id="open-google-maps-btn" href="#" target="_blank" rel="noopener noreferrer" class="btn" style="width: 100%;">Open in Google Maps</a>
 
-              <div style="border-top: 1px solid rgba(51,65,85,0.7); padding-top: 10px; display: flex; flex-direction: column; gap: 8px;">
-                <strong style="font-size: 12px;">Remote Device Controls</strong>
-                <label style="display: flex; align-items: center; justify-content: space-between; font-size: 12px; cursor: pointer;">
+              <div style="border-top: 1px solid var(--border-subtle); padding-top: 12px; display: flex; flex-direction: column; gap: 9px;">
+                <strong style="font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: #94a3b8;">Remote Device Controls</strong>
+                <label style="display: flex; align-items: center; justify-content: space-between; font-size: 12.5px; cursor: pointer;">
                   <span>GPS Tracking Active</span>
                   <input type="checkbox" id="ctrl-tracking-enabled" checked />
                 </label>
                 <select id="ctrl-tracking-mode" aria-label="Tracking Mode" class="select-ctrl" style="width: 100%;">
-                  <option value="AUTO">Auto Mode</option>
+                  <option value="AUTO">Auto Mode (Adaptive)</option>
                   <option value="FAST">Fast (Every 25 sec)</option>
                   <option value="ECO">Eco (Battery Saver)</option>
                 </select>
-                <div style="display: flex; gap: 6px;">
-                  <button type="button" id="ctrl-ping-btn" class="btn btn-primary" style="flex: 1;">Force Ping</button>
-                  <button type="button" id="delete-device-btn" class="btn btn-danger">Delete</button>
+                <div style="display: flex; gap: 8px;">
+                  <button type="button" id="ctrl-ping-btn" class="btn btn-primary" style="flex: 1;"><i class="fa-solid fa-bolt"></i> Force Ping</button>
+                  <button type="button" id="delete-device-btn" class="btn btn-danger"><i class="fa-solid fa-trash"></i> Delete</button>
                 </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bottom Row: Recent Telemetry Feed + 24h Activity Pulse -->
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px;">
+            <div class="card" style="display: flex; flex-direction: column; gap: 10px;">
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <strong style="font-size: 13px;"><i class="fa-solid fa-wave-square" style="color: #22d3ee; margin-right: 6px;"></i> Recent Telemetry Stream</strong>
+                <span style="font-size: 11px; color: #64748b;">Latest 5 Pings</span>
+              </div>
+              <div id="overview-recent-feed" style="display: flex; flex-direction: column; gap: 6px;">
+                <div style="color: #64748b; font-size: 12px;">Waiting for telemetry stream...</div>
+              </div>
+            </div>
+
+            <div class="card" style="display: flex; flex-direction: column; gap: 10px;">
+              <div style="display: flex; justify-content: space-between; align-items: center;">
+                <strong style="font-size: 13px;"><i class="fa-solid fa-chart-simple" style="color: #34d399; margin-right: 6px;"></i> 24-Hour Signal Pulse</strong>
+                <span style="font-size: 11px; color: #64748b;">Hourly Ping Frequency</span>
+              </div>
+              <div style="height: 155px; position: relative;">
+                <canvas id="overview-pulse-chart"></canvas>
               </div>
             </div>
           </div>

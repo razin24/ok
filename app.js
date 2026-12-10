@@ -688,24 +688,7 @@ async function renderOverview() {
     batBar.style.background = pct > 40 ? "#10b981" : pct > 20 ? "#f59e0b" : "#f43f5e";
   }
 
-  // Witty Dynamic Field Briefing (No Emojis)
-  const wittyEl = document.getElementById("overview-witty-status");
-  if (wittyEl) {
-    const devLabel = latest.device_name || latest.device_id;
-    const spdNum = Number(latest.speed_kmh || 0);
-    const mv = (latest.movement_type || "STILL").toUpperCase();
-    let msg = "";
-    if (!isOnline) {
-      msg = `${devLabel} is currently offline (${formatTimeAgo(ts)}). Either taking a secret nap or dodging satellite coverage.`;
-    } else if (mv === "IN_VEHICLE" || spdNum > 15) {
-      msg = `${devLabel} is cruising at ${spdNum.toFixed(1)} km/h. Road trip mode activated—satellites are struggling to keep up.`;
-    } else if (mv === "WALKING" || spdNum >= 1.2) {
-      msg = `${devLabel} is on foot at ${spdNum.toFixed(1)} km/h. Burning calories while ORBIT logs every step.`;
-    } else {
-      msg = `${devLabel} is stationary (0.0 km/h) with ±${Math.round(latest.accuracy_meters || 10)}m precision. Cha-biscuit break or deep work in progress.`;
-    }
-    wittyEl.textContent = msg;
-  }
+ 
 
   // Recent Telemetry Stream (Latest 5 Pings)
   const feedEl = document.getElementById("overview-recent-feed");

@@ -5367,5 +5367,940 @@
   obs.observe(document.body, { childList: true, subtree: true });
 })();
 </script>
+  <style>
+  .mr-pro-panel {
+    background: #09111e;
+    border: 1px solid rgba(51, 65, 85, 0.8);
+    border-radius: 14px;
+    padding: 14px;
+    color: #f1f5f9;
+    width: 100%;
+  }
+  .mr-pro-fullscreen {
+    position: fixed !important;
+    inset: 0 !important;
+    z-index: 9999 !important;
+    border-radius: 0 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    background: #050a14 !important;
+    padding: 14px !important;
+    overflow-y: auto !important;
+  }
+  .mr-map-shell {
+    position: relative;
+    width: 100%;
+    height: 320px;
+    border-radius: 10px;
+    overflow: hidden;
+    border: 1px solid rgba(34, 211, 238, 0.3);
+    background: #0f172a;
+  }
+  @media (min-width: 768px) {
+    .mr-map-shell {
+      height: 460px;
+    }
+  }
+  .mr-pro-fullscreen .mr-map-shell {
+    flex: 1 1 auto !important;
+    min-height: 340px !important;
+    height: auto !important;
+  }
+  .mr-input {
+    background: #050a14;
+    border: 1px solid rgba(51, 65, 85, 0.9);
+    color: #e2e8f0;
+    border-radius: 7px;
+    padding: 5px 9px;
+    font-size: 11px;
+    outline: none;
+  }
+  .mr-input:focus {
+    border-color: #22d3ee;
+  }
+  .mr-btn {
+    border-radius: 7px;
+    padding: 5px 10px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    border: 1px solid rgba(51, 65, 85, 0.85);
+    background: #0f1b2e;
+    color: #cbd5e1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+    white-space: nowrap;
+  }
+  .mr-btn:hover:not(:disabled) {
+    border-color: #22d3ee;
+    color: #22d3ee;
+  }
+  .mr-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  .mr-btn-active {
+    background: rgba(8, 145, 178, 0.22) !important;
+    border-color: #22d3ee !important;
+    color: #22d3ee !important;
+  }
+  .mr-playback-bar {
+    background: #060c17;
+    border: 1px solid rgba(30, 41, 59, 0.95);
+    border-radius: 10px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  @media (min-width: 1024px) {
+    .mr-playback-bar {
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+  }
+  .mr-slider {
+    -webkit-appearance: none;
+    appearance: none;
+    height: 6px;
+    background: #1e293b;
+    border-radius: 999px;
+    outline: none;
+    cursor: pointer;
+  }
+  .mr-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    background: #22d3ee;
+    border: 2px solid #040811;
+    box-shadow: 0 0 8px rgba(34, 211, 238, 0.8);
+    cursor: pointer;
+  }
+  .mr-stat-card {
+    background: #060c17;
+    border: 1px solid rgba(30, 41, 59, 0.9);
+    border-radius: 9px;
+    padding: 8px 10px;
+  }
+  .mr-live-puck {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: #0284c7;
+    border: 3px solid #ffffff;
+    box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.45), 0 3px 10px rgba(0, 0, 0, 0.65);
+  }
+</style>
+
+<script>
+(function () {
+  const SB_URL = "https://kmpmwsqljcnbuuttuide.supabase.co";
+  const SB_KEY = "sb_publishable_0-6LGSWXEdOckKggatevKg_nBrBsEs3";
+
+  let mrClient = null;
+  let mrMap = null;
+  let mrRouteLayer = null;
+  let mrMarkersLayer = null;
+  let mrMovingMarker = null;
+  let mrResizeObserver = null;
+
+  let mrPoints = [];
+  let mrOutlierCount = 0;
+  let mrPlayIndex = 0;
+  let mrIsPlaying = false;
+  let mrSpeedMultiplier = 1;
+  let mrPlayTimer = null;
+
+  const mrState = {
+    deviceId: "",
+    range: "24H",
+    customFrom: "",
+    customTo: ""
+  };
+
+  function getClient() {
+    if (!mrClient && window.supabase) {
+      mrClient = window.supabase.createClient(SB_URL, SB_KEY, {
+        auth: { persistSession: true, storage: window.sessionStorage }
+      });
+    }
+    return mrClient;
+  }
+
+  function haversineMeters(lat1, lon1, lat2, lon2) {
+    const R = 6371000;
+    const dLat = ((lat2 - lat1) * Math.PI) / 180;
+    const dLon = ((lon2 - lon1) * Math.PI) / 180;
+    const a =
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos((lat1 * Math.PI) / 180) *
+        Math.cos((lat2 * Math.PI) / 180) *
+        Math.sin(dLon / 2) *
+        Math.sin(dLon / 2);
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  function computeBearing(lat1, lon1, lat2, lon2) {
+    const toRad = (d) => (d * Math.PI) / 180;
+    const toDeg = (r) => (r * 180) / Math.PI;
+    const dLon = toRad(lon2 - lon1);
+    const y = Math.sin(dLon) * Math.cos(toRad(lat2));
+    const x =
+      Math.cos(toRad(lat1)) * Math.sin(toRad(lat2)) -
+      Math.sin(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.cos(dLon);
+    return (toDeg(Math.atan2(y, x)) + 360) % 360;
+  }
+
+  function formatBDDateTime(ts) {
+    if (!ts) return "--";
+    return new Date(ts).toLocaleString("en-GB", {
+      timeZone: "Asia/Dhaka",
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hour12: true
+    });
+  }
+
+  function formatBDTimeShort(ts) {
+    if (!ts) return "--";
+    return new Date(ts).toLocaleTimeString("en-US", {
+      timeZone: "Asia/Dhaka",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hour12: true
+    });
+  }
+
+  function formatDuration(seconds) {
+    if (!seconds || seconds <= 0) return "0m";
+    const mins = Math.round(seconds / 60);
+    if (mins < 60) return `${mins}m`;
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    return m > 0 ? `${h}h ${m}m` : `${h}h`;
+  }
+
+  function findTargetHost() {
+    const existingPro = document.getElementById("mr-pro-root");
+    if (existingPro) return existingPro.parentElement;
+
+    const existingOld = document.getElementById("mr-enhanced-root");
+    if (existingOld) return existingOld.parentElement;
+
+    const headings = Array.from(document.querySelectorAll("h1, h2, h3, h4, span, div"));
+    const match = headings.find((el) =>
+      /^(Interactive\s+)?Movement Route(\s*\(Last 24h\))?$/i.test((el.textContent || "").trim())
+    );
+    if (!match) return null;
+    return match.closest(".glass-card, .hud-card, section, div.rounded-2xl, div.rounded-xl") || match.parentElement;
+  }
+
+  async function loadDeviceOptions() {
+    const sel = document.getElementById("mr-pro-device");
+    const client = getClient();
+    if (!sel || !client) return;
+
+    const { data } = await client
+      .from("device_locations")
+      .select("device_id, device_name")
+      .order("recorded_at", { ascending: false })
+      .limit(400);
+
+    const devices = new Map();
+    (data || []).forEach((r) => {
+      if (r.device_id && !devices.has(r.device_id)) {
+        devices.set(r.device_id, r.device_name || r.device_id);
+      }
+    });
+
+    const headerSelect = document.querySelector("header select");
+    if (headerSelect && headerSelect.value && headerSelect.value !== "ALL" && devices.has(headerSelect.value)) {
+      mrState.deviceId = headerSelect.value;
+    } else if ((!mrState.deviceId || !devices.has(mrState.deviceId)) && devices.size > 0) {
+      mrState.deviceId = Array.from(devices.keys())[0];
+    }
+
+    sel.innerHTML = "";
+    if (devices.size === 0) {
+      sel.innerHTML = '<option value="">No Paired Devices</option>';
+      return;
+    }
+
+    devices.forEach((name, id) => {
+      const opt = document.createElement("option");
+      opt.value = id;
+      opt.textContent = `${name} (${id})`;
+      sel.appendChild(opt);
+    });
+
+    if (devices.has(mrState.deviceId)) {
+      sel.value = mrState.deviceId;
+    }
+  }
+
+  function initMapInstance() {
+    const container = document.getElementById("mr-pro-map");
+    if (!container || !window.L || mrMap) return;
+
+    mrMap = L.map("mr-pro-map", {
+      zoomControl: true,
+      preferCanvas: true
+    }).setView([22.70601, 90.37114], 15);
+
+    // Clean, readable map tiles with strong contrast for cyan/blue routes
+    L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
+      maxZoom: 19,
+      subdomains: "abcd",
+      attribution: "&copy; OpenStreetMap &copy; CARTO"
+    }).addTo(mrMap);
+
+    mrRouteLayer = L.layerGroup().addTo(mrMap);
+    mrMarkersLayer = L.layerGroup().addTo(mrMap);
+
+    // Zoom-dependent intermediate marker density
+    mrMap.on("zoomend", () => {
+      if (mrPoints.length > 0) {
+        renderWaypointMarkers();
+      }
+    });
+
+    // Ensure proper map sizing on container resize or fullscreen toggle
+    if (window.ResizeObserver) {
+      mrResizeObserver = new ResizeObserver(() => {
+        if (mrMap) mrMap.invalidateSize({ animate: false });
+      });
+      mrResizeObserver.observe(container);
+    }
+  }
+
+  function setOverlay(mode, text) {
+    const overlay = document.getElementById("mr-pro-overlay");
+    const msg = document.getElementById("mr-pro-overlay-text");
+    if (!overlay) return;
+
+    if (mode === "hide") {
+      overlay.classList.add("hidden");
+      return;
+    }
+    overlay.classList.remove("hidden");
+    if (msg) msg.textContent = text;
+  }
+
+  async function fetchAndRenderRoute() {
+    stopPlayback();
+    const client = getClient();
+    if (!client) return;
+
+    if (!mrState.deviceId) {
+      setOverlay("empty", "No authorized device selected.");
+      resetStatistics();
+      return;
+    }
+
+    setOverlay("loading", "Loading recorded GPS movement...");
+
+    try {
+      const now = Date.now();
+      let startMs = now - 24 * 3600 * 1000;
+      let endMs = now;
+
+      if (mrState.range === "1H") startMs = now - 1 * 3600 * 1000;
+      else if (mrState.range === "6H") startMs = now - 6 * 3600 * 1000;
+      else if (mrState.range === "12H") startMs = now - 12 * 3600 * 1000;
+      else if (mrState.range === "24H") startMs = now - 24 * 3600 * 1000;
+      else if (mrState.range === "CUSTOM") {
+        if (mrState.customFrom) startMs = new Date(mrState.customFrom).getTime();
+        if (mrState.customTo) endMs = new Date(mrState.customTo).getTime();
+      }
+
+      const { data, error } = await client
+        .from("device_locations")
+        .select("device_id, device_name, latitude, longitude, speed_kmh, accuracy_meters, movement_type, recorded_at, created_at")
+        .eq("device_id", mrState.deviceId)
+        .gte("recorded_at", startMs)
+        .lte("recorded_at", endMs)
+        .order("recorded_at", { ascending: true })
+        .limit(2500);
+
+      if (error) throw error;
+
+      // Validate coordinates and sort strictly by chronological timestamp
+      const validSorted = (data || [])
+        .map((r) => ({
+          lat: Number(r.latitude),
+          lng: Number(r.longitude),
+          speed: Number(r.speed_kmh || 0),
+          accuracy: r.accuracy_meters != null ? Number(r.accuracy_meters) : null,
+          movement: (r.movement_type || "STILL").toUpperCase(),
+          ts: Number(r.recorded_at) || new Date(r.created_at).getTime(),
+          isOutlier: false,
+          outlierReason: ""
+        }))
+        .filter(
+          (p) =>
+            !isNaN(p.lat) &&
+            !isNaN(p.lng) &&
+            p.lat >= -90 &&
+            p.lat <= 90 &&
+            p.lng >= -180 &&
+            p.lng <= 180 &&
+            !(p.lat === 0 && p.lng === 0)
+        )
+        .sort((a, b) => a.ts - b.ts);
+
+      // Deduplicate exact identical consecutive coordinates & flag suspicious GPS outliers
+      const processed = [];
+      let outliers = 0;
+
+      for (let i = 0; i < validSorted.length; i++) {
+        const curr = validSorted[i];
+
+        if (processed.length > 0) {
+          const prev = processed[processed.length - 1];
+          // Skip exact duplicate coordinates
+          if (curr.lat === prev.lat && curr.lng === prev.lng && i !== validSorted.length - 1) {
+            continue;
+          }
+
+          const distM = haversineMeters(prev.lat, prev.lng, curr.lat, curr.lng);
+          const dtSec = Math.max(0.1, (curr.ts - prev.ts) / 1000);
+          const impliedKmh = (distM / 1000) / (dtSec / 3600);
+
+          if (impliedKmh > 180) {
+            curr.isOutlier = true;
+            curr.outlierReason = `Unrealistic jump (${Math.round(impliedKmh)} km/h)`;
+          }
+        }
+
+        if (curr.accuracy !== null && curr.accuracy > 100) {
+          curr.isOutlier = true;
+          curr.outlierReason = curr.outlierReason
+            ? `${curr.outlierReason}, Low GPS accuracy (±${Math.round(curr.accuracy)}m)`
+            : `Low GPS accuracy (±${Math.round(curr.accuracy)}m)`;
+        }
+
+        if (curr.isOutlier) outliers++;
+        processed.push(curr);
+      }
+
+      mrPoints = processed;
+      mrOutlierCount = outliers;
+
+      const outlierBadge = document.getElementById("mr-pro-outlier-badge");
+      if (outlierBadge) {
+        if (mrOutlierCount > 0) {
+          outlierBadge.textContent = `${mrOutlierCount} Outlier Flagged`;
+          outlierBadge.classList.remove("hidden");
+        } else {
+          outlierBadge.classList.add("hidden");
+        }
+      }
+
+      if (mrPoints.length === 0) {
+        if (mrRouteLayer) mrRouteLayer.clearLayers();
+        if (mrMarkersLayer) mrMarkersLayer.clearLayers();
+        if (mrMovingMarker && mrMap) {
+          mrMap.removeLayer(mrMovingMarker);
+          mrMovingMarker = null;
+        }
+        resetStatistics();
+        mrPlayIndex = 0;
+        syncPlaybackUI();
+        setOverlay("empty", "No recorded GPS movement found for this device and time range.");
+        return;
+      }
+
+      setOverlay("hide");
+      computeStatistics(mrPoints);
+      drawRouteAndEndpoints(mrPoints);
+      mrPlayIndex = 0;
+      syncPlaybackUI();
+      updatePlaybackMarkerPosition(0);
+    } catch (err) {
+      setOverlay("error", "Error loading GPS records: " + (err.message || "Query failed"));
+    }
+  }
+
+  function resetStatistics() {
+    setText("mr-st-dist", "0.00 km");
+    setText("mr-st-avg", "0.0 km/h");
+    setText("mr-st-max", "0.0 km/h");
+    setText("mr-st-dur", "0m");
+    setText("mr-st-pts", "0");
+    setText("mr-st-first", "--");
+    setText("mr-st-last", "--");
+  }
+
+  function computeStatistics(points) {
+    let distMeters = 0;
+    let movingSec = 0;
+    let maxSpeed = 0;
+    let speedSum = 0;
+    let speedSamples = 0;
+
+    for (let i = 0; i < points.length; i++) {
+      const p = points[i];
+      if (!p.isOutlier && p.speed > maxSpeed) maxSpeed = p.speed;
+      if (!p.isOutlier && p.speed > 0.5) {
+        speedSum += p.speed;
+        speedSamples++;
+      }
+
+      if (i > 0) {
+        const prev = points[i - 1];
+        if (!p.isOutlier && !prev.isOutlier) {
+          const segM = haversineMeters(prev.lat, prev.lng, p.lat, p.lng);
+          const segS = Math.max(0, (p.ts - prev.ts) / 1000);
+          distMeters += segM;
+          if ((segM >= 8 || p.speed >= 1.2) && segS <= 1800) {
+            movingSec += segS;
+          }
+        }
+      }
+    }
+
+    const totalKm = distMeters / 1000;
+    const avgSpeed =
+      speedSamples > 0
+        ? speedSum / speedSamples
+        : movingSec > 0
+        ? totalKm / (movingSec / 3600)
+        : 0;
+
+    setText("mr-st-dist", `${totalKm.toFixed(2)} km`);
+    setText("mr-st-avg", `${avgSpeed.toFixed(1)} km/h`);
+    setText("mr-st-max", `${maxSpeed.toFixed(1)} km/h`);
+    setText("mr-st-dur", formatDuration(movingSec));
+    setText("mr-st-pts", String(points.length));
+    setText("mr-st-first", formatBDDateTime(points[0].ts));
+    setText("mr-st-last", formatBDDateTime(points[points.length - 1].ts));
+  }
+
+  function buildPointPopup(pt, title) {
+    return `
+      <div style="font-family:Inter,system-ui,sans-serif;font-size:11px;line-height:1.5;color:#0f172a;min-width:190px;">
+        <div style="font-weight:700;color:#0284c7;border-bottom:1px solid #e2e8f0;padding-bottom:3px;margin-bottom:4px;">
+          ${title}
+        </div>
+        <div><b>Date & Time:</b> ${formatBDDateTime(pt.ts)}</div>
+        <div><b>Latitude:</b> ${pt.lat.toFixed(6)}</div>
+        <div><b>Longitude:</b> ${pt.lng.toFixed(6)}</div>
+        <div><b>Speed:</b> ${pt.speed.toFixed(1)} km/h</div>
+        <div><b>GPS Accuracy:</b> ${pt.accuracy !== null ? `±${Math.round(pt.accuracy)} m` : "N/A"}</div>
+        <div><b>Movement Type:</b> ${pt.movement}</div>
+        ${
+          pt.isOutlier
+            ? `<div style="margin-top:4px;padding:2px 6px;background:#fef3c7;color:#92400e;border-radius:4px;font-weight:600;">Flagged Outlier: ${pt.outlierReason}</div>`
+            : ""
+        }
+        <div style="margin-top:6px;">
+          <a href="https://www.google.com/maps?q=${pt.lat},${pt.lng}" target="_blank"
+            style="display:inline-block;background:#0284c7;color:#ffffff;font-weight:600;padding:3px 8px;border-radius:5px;text-decoration:none;font-size:10px;">
+            Open in Google Maps
+          </a>
+        </div>
+      </div>`;
+  }
+
+  function drawRouteAndEndpoints(points) {
+    initMapInstance();
+    if (!mrMap || !mrRouteLayer || !mrMarkersLayer) return;
+
+    mrRouteLayer.clearLayers();
+    const rawCoords = points.map((p) => [p.lat, p.lng]);
+
+    // Subtle dark navy outline under the route for sharp contrast
+    L.polyline(rawCoords, {
+      color: "#030712",
+      weight: 7,
+      opacity: 0.55,
+      lineJoin: "round",
+      lineCap: "round"
+    }).addTo(mrRouteLayer);
+
+    // Primary cyan/blue route polyline using exact recorded coordinates
+    const mainLine = L.polyline(rawCoords, {
+      color: "#0ea5e9",
+      weight: 4,
+      opacity: 0.95,
+      lineJoin: "round",
+      lineCap: "round"
+    }).addTo(mrRouteLayer);
+
+    // Directional arrows spaced evenly along the route
+    const arrowInterval = Math.max(1, Math.floor(points.length / 16));
+    for (let i = 0; i < points.length - 1; i += arrowInterval) {
+      const p1 = points[i];
+      const p2 = points[i + 1];
+      if (haversineMeters(p1.lat, p1.lng, p2.lat, p2.lng) < 18) continue;
+
+      const midLat = (p1.lat + p2.lat) / 2;
+      const midLng = (p1.lng + p2.lng) / 2;
+      const angle = computeBearing(p1.lat, p1.lng, p2.lat, p2.lng);
+
+      const arrowIcon = L.divIcon({
+        className: "",
+        html: `<div style="transform:rotate(${angle}deg);color:#0369a1;background:#e0f2fe;border:1px solid #0284c7;width:14px;height:14px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:8px;box-shadow:0 1px 3px rgba(0,0,0,0.4);"><i class="fa-solid fa-arrow-up"></i></div>`,
+        iconSize: [14, 14],
+        iconAnchor: [7, 7]
+      });
+      L.marker([midLat, midLng], { icon: arrowIcon, interactive: false }).addTo(mrRouteLayer);
+    }
+
+    // Green Start Marker
+    const startPt = points[0];
+    const startIcon = L.divIcon({
+      className: "",
+      html: `<div style="background:#10b981;color:#ffffff;font-weight:800;font-size:10px;padding:2px 7px;border-radius:6px;border:2px solid #064e3b;box-shadow:0 2px 6px rgba(0,0,0,0.5);white-space:nowrap;">START</div>`,
+      iconSize: [48, 20],
+      iconAnchor: [24, 10]
+    });
+    L.marker([startPt.lat, startPt.lng], { icon: startIcon, zIndexOffset: 500 })
+      .bindPopup(buildPointPopup(startPt, "Start Point (Point #1)"))
+      .addTo(mrRouteLayer);
+
+    // Red End Marker
+    const endPt = points[points.length - 1];
+    const endIcon = L.divIcon({
+      className: "",
+      html: `<div style="background:#ef4444;color:#ffffff;font-weight:800;font-size:10px;padding:2px 7px;border-radius:6px;border:2px solid #7f1d1d;box-shadow:0 2px 6px rgba(0,0,0,0.5);white-space:nowrap;">END</div>`,
+      iconSize: [38, 20],
+      iconAnchor: [19, 10]
+    });
+    L.marker([endPt.lat, endPt.lng], { icon: endIcon, zIndexOffset: 500 })
+      .bindPopup(buildPointPopup(endPt, `End Point (Point #${points.length})`))
+      .addTo(mrRouteLayer);
+
+    renderWaypointMarkers();
+
+    // Auto-fit bounds with padding and sensible maxZoom
+    setTimeout(() => {
+      mrMap.invalidateSize({ animate: false });
+      if (rawCoords.length > 1) {
+        mrMap.fitBounds(mainLine.getBounds(), { padding: [36, 36], maxZoom: 17 });
+      } else {
+        mrMap.setView(rawCoords[0], 16);
+      }
+    }, 80);
+  }
+
+  // Zoom-dependent intermediate GPS point visibility to avoid visual clutter
+  function renderWaypointMarkers() {
+    if (!mrMap || !mrMarkersLayer) return;
+    mrMarkersLayer.clearLayers();
+
+    const zoom = mrMap.getZoom();
+    // Show denser points when zoomed in, sparser when zoomed out
+    const stride = zoom >= 17 ? 1 : zoom >= 15 ? 3 : zoom >= 13 ? 8 : 20;
+
+    for (let i = 1; i < mrPoints.length - 1; i++) {
+      const pt = mrPoints[i];
+      if (!pt.isOutlier && i % stride !== 0) continue;
+
+      L.circleMarker([pt.lat, pt.lng], {
+        radius: pt.isOutlier ? 5.5 : 4,
+        color: pt.isOutlier ? "#b45309" : "#0369a1",
+        weight: 1.5,
+        fillColor: pt.isOutlier ? "#f59e0b" : "#38bdf8",
+        fillOpacity: 0.9
+      })
+        .bindPopup(buildPointPopup(pt, `Recorded GPS Point #${i + 1}`))
+        .addTo(mrMarkersLayer);
+    }
+  }
+
+  // =========================================================================
+  // ROUTE PLAYBACK ENGINE (NO ROUTE RE-RENDERING DURING PLAYBACK)
+  // =========================================================================
+  function updatePlaybackMarkerPosition(index) {
+    if (!mrMap || mrPoints.length === 0) return;
+    const pt = mrPoints[index];
+    if (!pt) return;
+
+    if (!mrMovingMarker) {
+      const puckIcon = L.divIcon({
+        className: "",
+        html: '<div class="mr-live-puck"></div>',
+        iconSize: [22, 22],
+        iconAnchor: [11, 11]
+      });
+      mrMovingMarker = L.marker([pt.lat, pt.lng], { icon: puckIcon, zIndexOffset: 1000 }).addTo(mrMap);
+    } else {
+      mrMovingMarker.setLatLng([pt.lat, pt.lng]);
+    }
+
+    mrMovingMarker.bindPopup(buildPointPopup(pt, `Playback Point #${index + 1} of ${mrPoints.length}`));
+  }
+
+  function syncPlaybackUI() {
+    const slider = document.getElementById("mr-pro-slider");
+    const tsEl = document.getElementById("mr-pb-time");
+    const spdEl = document.getElementById("mr-pb-speed");
+    const numEl = document.getElementById("mr-pb-num");
+
+    if (slider) {
+      slider.max = Math.max(0, mrPoints.length - 1);
+      slider.value = mrPlayIndex;
+      slider.disabled = mrPoints.length <= 1;
+    }
+
+    const pt = mrPoints[mrPlayIndex];
+    if (tsEl) tsEl.textContent = pt ? formatBDTimeShort(pt.ts) : "--:--";
+    if (spdEl) spdEl.textContent = pt ? `${pt.speed.toFixed(1)} km/h` : "0.0 km/h";
+    if (numEl) numEl.textContent = mrPoints.length > 0 ? `Point ${mrPlayIndex + 1} / ${mrPoints.length}` : "Point 0 / 0";
+  }
+
+  function startPlayback() {
+    if (mrPoints.length < 2) return;
+    if (mrPlayIndex >= mrPoints.length - 1) {
+      mrPlayIndex = 0;
+    }
+    mrIsPlaying = true;
+    refreshPlayButton();
+
+    clearInterval(mrPlayTimer);
+    // Adaptive interval so large datasets remain smooth without freezing UI
+    const baseMs = mrPoints.length > 500 ? 180 : 550;
+    const stepMs = Math.max(60, Math.round(baseMs / mrSpeedMultiplier));
+
+    mrPlayTimer = setInterval(() => {
+      if (mrPlayIndex < mrPoints.length - 1) {
+        mrPlayIndex++;
+        updatePlaybackMarkerPosition(mrPlayIndex);
+        syncPlaybackUI();
+      } else {
+        stopPlayback();
+      }
+    }, stepMs);
+  }
+
+  function stopPlayback() {
+    mrIsPlaying = false;
+    clearInterval(mrPlayTimer);
+    refreshPlayButton();
+  }
+
+  function refreshPlayButton() {
+    const btn = document.getElementById("mr-pro-play");
+    if (!btn) return;
+    btn.innerHTML = mrIsPlaying
+      ? '<i class="fa-solid fa-pause"></i> Pause'
+      : '<i class="fa-solid fa-play"></i> Play';
+  }
+
+  function setText(id, val) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = val;
+  }
+
+  async function mountInteractiveMovementRoute() {
+    const host = findTargetHost();
+    if (!host || document.getElementById("mr-pro-root")) return;
+
+    host.innerHTML = `
+      <div id="mr-pro-root" class="mr-pro-panel space-y-3">
+        <!-- Top Header & Time/Device Filters -->
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
+          <div class="flex items-center gap-2">
+            <i class="fa-solid fa-route text-cyan-400 text-xs"></i>
+            <h3 class="text-xs font-bold uppercase tracking-wider text-white">Interactive Movement Route</h3>
+            <span id="mr-pro-outlier-badge" class="hidden rounded bg-amber-500/20 border border-amber-500/40 px-2 py-0.5 text-[10px] font-mono text-amber-300">0 Outliers</span>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1.5">
+            <select id="mr-pro-device" class="mr-input max-w-[175px]">
+              <option value="">Loading devices...</option>
+            </select>
+
+            <div class="flex items-center gap-1">
+              <button type="button" data-range="1H" class="mr-pro-range mr-btn">1H</button>
+              <button type="button" data-range="6H" class="mr-pro-range mr-btn">6H</button>
+              <button type="button" data-range="12H" class="mr-pro-range mr-btn">12H</button>
+              <button type="button" data-range="24H" class="mr-pro-range mr-btn mr-btn-active">24H</button>
+              <button type="button" data-range="CUSTOM" class="mr-pro-range mr-btn">Custom</button>
+            </div>
+
+            <button type="button" id="mr-pro-fit" title="Fit Route to Screen" class="mr-btn">
+              <i class="fa-solid fa-crosshairs"></i>
+            </button>
+            <button type="button" id="mr-pro-fullscreen" title="Fullscreen Map" class="mr-btn">
+              <i class="fa-solid fa-expand"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Custom Date Range Toolbar -->
+        <div id="mr-pro-custom-bar" class="hidden flex flex-wrap items-center gap-2 bg-[#060c17] border border-slate-800 rounded-lg p-2 text-xs">
+          <span class="text-slate-400 text-[11px]">From:</span>
+          <input type="datetime-local" id="mr-pro-from" class="mr-input" />
+          <span class="text-slate-400 text-[11px]">To:</span>
+          <input type="datetime-local" id="mr-pro-to" class="mr-input" />
+          <button type="button" id="mr-pro-apply-custom" class="mr-btn mr-btn-active">Apply Range</button>
+        </div>
+
+        <!-- Large Responsive Map Container -->
+        <div class="mr-map-shell">
+          <div id="mr-pro-map" class="w-full h-full z-10"></div>
+          <div id="mr-pro-overlay" class="hidden absolute inset-0 z-20 bg-[#050a14]/90 backdrop-blur-sm flex items-center justify-center p-4 text-center">
+            <p id="mr-pro-overlay-text" class="text-xs text-slate-300 max-w-sm">Loading route...</p>
+          </div>
+        </div>
+
+        <!-- Horizontal Desktop / Vertical Mobile Playback Toolbar -->
+        <div class="mr-playback-bar">
+          <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+            <button type="button" id="mr-pro-play" class="mr-btn mr-btn-active">
+              <i class="fa-solid fa-play"></i> Play
+            </button>
+            <button type="button" id="mr-pro-replay" class="mr-btn">
+              <i class="fa-solid fa-rotate-left"></i> Replay
+            </button>
+            <div class="flex items-center gap-1 ml-1">
+              <button type="button" data-spd="1" class="mr-pro-spd mr-btn mr-btn-active px-2">1x</button>
+              <button type="button" data-spd="2" class="mr-pro-spd mr-btn px-2">2x</button>
+              <button type="button" data-spd="4" class="mr-pro-spd mr-btn px-2">4x</button>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2.5 flex-1 min-w-0">
+            <input type="range" id="mr-pro-slider" min="0" max="0" value="0" class="mr-slider flex-1" />
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between lg:justify-end gap-3 text-[11px] font-mono shrink-0">
+            <span class="text-cyan-300" id="mr-pb-time">--:--</span>
+            <span class="text-emerald-400" id="mr-pb-speed">0.0 km/h</span>
+            <span class="text-slate-400" id="mr-pb-num">Point 0 / 0</span>
+          </div>
+        </div>
+
+        <!-- 7-Metric Statistics Panel Below Map -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 text-xs">
+          <div class="mr-stat-card">
+            <span class="block text-[10px] text-slate-400">Total Distance</span>
+            <strong id="mr-st-dist" class="font-mono text-cyan-300">0.00 km</strong>
+          </div>
+          <div class="mr-stat-card">
+            <span class="block text-[10px] text-slate-400">Average Speed</span>
+            <strong id="mr-st-avg" class="font-mono text-white">0.0 km/h</strong>
+          </div>
+          <div class="mr-stat-card">
+            <span class="block text-[10px] text-slate-400">Maximum Speed</span>
+            <strong id="mr-st-max" class="font-mono text-amber-300">0.0 km/h</strong>
+          </div>
+          <div class="mr-stat-card">
+            <span class="block text-[10px] text-slate-400">Moving Duration</span>
+            <strong id="mr-st-dur" class="font-mono text-emerald-400">0m</strong>
+          </div>
+          <div class="mr-stat-card">
+            <span class="block text-[10px] text-slate-400">Total GPS Points</span>
+            <strong id="mr-st-pts" class="font-mono text-white">0</strong>
+          </div>
+          <div class="mr-stat-card">
+            <span class="block text-[10px] text-slate-400">First Recorded</span>
+            <strong id="mr-st-first" class="font-mono text-[10px] text-slate-200 block truncate">--</strong>
+          </div>
+          <div class="mr-stat-card">
+            <span class="block text-[10px] text-slate-400">Last Recorded</span>
+            <strong id="mr-st-last" class="font-mono text-[10px] text-slate-200 block truncate">--</strong>
+          </div>
+        </div>
+      </div>
+    `;
+
+    // Event Bindings
+    document.getElementById("mr-pro-device").onchange = (e) => {
+      mrState.deviceId = e.target.value;
+      fetchAndRenderRoute();
+    };
+
+    document.querySelectorAll(".mr-pro-range").forEach((btn) => {
+      btn.onclick = () => {
+        document.querySelectorAll(".mr-pro-range").forEach((b) => b.classList.remove("mr-btn-active"));
+        btn.classList.add("mr-btn-active");
+        mrState.range = btn.dataset.range;
+        const customBar = document.getElementById("mr-pro-custom-bar");
+        if (mrState.range === "CUSTOM") {
+          customBar.classList.remove("hidden");
+        } else {
+          customBar.classList.add("hidden");
+          fetchAndRenderRoute();
+        }
+      };
+    });
+
+    document.getElementById("mr-pro-apply-custom").onclick = () => {
+      mrState.customFrom = document.getElementById("mr-pro-from").value;
+      mrState.customTo = document.getElementById("mr-pro-to").value;
+      fetchAndRenderRoute();
+    };
+
+    document.getElementById("mr-pro-fit").onclick = () => {
+      if (mrMap && mrPoints.length > 0) {
+        const bounds = L.latLngBounds(mrPoints.map((p) => [p.lat, p.lng]));
+        mrMap.fitBounds(bounds, { padding: [36, 36], maxZoom: 17 });
+      }
+    };
+
+    document.getElementById("mr-pro-fullscreen").onclick = () => {
+      const root = document.getElementById("mr-pro-root");
+      const btn = document.getElementById("mr-pro-fullscreen");
+      root.classList.toggle("mr-pro-fullscreen");
+      const isFull = root.classList.contains("mr-pro-fullscreen");
+      btn.innerHTML = isFull ? '<i class="fa-solid fa-compress"></i>' : '<i class="fa-solid fa-expand"></i>';
+      if (mrMap) setTimeout(() => mrMap.invalidateSize({ animate: false }), 120);
+    };
+
+    document.getElementById("mr-pro-play").onclick = () => {
+      if (mrIsPlaying) stopPlayback();
+      else startPlayback();
+    };
+
+    document.getElementById("mr-pro-replay").onclick = () => {
+      stopPlayback();
+      mrPlayIndex = 0;
+      updatePlaybackMarkerPosition(0);
+      syncPlaybackUI();
+      startPlayback();
+    };
+
+    document.querySelectorAll(".mr-pro-spd").forEach((btn) => {
+      btn.onclick = () => {
+        document.querySelectorAll(".mr-pro-spd").forEach((b) => b.classList.remove("mr-btn-active"));
+        btn.classList.add("mr-btn-active");
+        mrSpeedMultiplier = Number(btn.dataset.spd) || 1;
+        if (mrIsPlaying) startPlayback();
+      };
+    });
+
+    document.getElementById("mr-pro-slider").oninput = (e) => {
+      stopPlayback();
+      mrPlayIndex = Number(e.target.value) || 0;
+      updatePlaybackMarkerPosition(mrPlayIndex);
+      syncPlaybackUI();
+    };
+
+    initMapInstance();
+    await loadDeviceOptions();
+    await fetchAndRenderRoute();
+  }
+
+  window.addEventListener("load", () => setTimeout(mountInteractiveMovementRoute, 850));
+  const observer = new MutationObserver(() => mountInteractiveMovementRoute());
+  observer.observe(document.body, { childList: true, subtree: true });
+})();
+</script>
 </body>
 </html>

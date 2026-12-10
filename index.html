@@ -4244,5 +4244,1128 @@
   obs.observe(document.body, { childList: true, subtree: true });
 })();
 </script>
+  <style>
+  .lh-card {
+    background: #0b1424;
+    border: 1px solid rgba(51, 65, 85, 0.75);
+    border-radius: 12px;
+  }
+  .lh-input {
+    background: #060b14;
+    border: 1px solid rgba(51, 65, 85, 0.9);
+    color: #e2e8f0;
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 12px;
+    outline: none;
+  }
+  .lh-input:focus {
+    border-color: #22d3ee;
+  }
+  .lh-btn {
+    border-radius: 8px;
+    padding: 6px 11px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    border: 1px solid rgba(51, 65, 85, 0.85);
+    background: #0f1b2e;
+    color: #cbd5e1;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+  }
+  .lh-btn:hover:not(:disabled) {
+    border-color: #22d3ee;
+    color: #22d3ee;
+  }
+  .lh-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  .lh-btn-primary {
+    background: #0891b2;
+    border-color: #0891b2;
+    color: #ffffff;
+  }
+  .lh-btn-primary:hover:not(:disabled) {
+    background: #0e7490;
+    color: #ffffff;
+  }
+  .lh-table-wrap {
+    max-height: 540px;
+    overflow: auto;
+    border: 1px solid rgba(51, 65, 85, 0.75);
+    border-radius: 12px;
+    background: #070d18;
+  }
+  .lh-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+    text-align: left;
+  }
+  .lh-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 15;
+    background: #0d1729;
+    color: #94a3b8;
+    font-weight: 600;
+    text-transform: uppercase;
+    font-size: 11px;
+    letter-spacing: 0.03em;
+    padding: 10px 12px;
+    border-bottom: 1px solid rgba(51, 65, 85, 0.9);
+    white-space: nowrap;
+  }
+  .lh-table tbody tr:nth-child(even) {
+    background: rgba(15, 23, 42, 0.45);
+  }
+  .lh-table tbody tr:hover {
+    background: rgba(8, 145, 178, 0.12);
+  }
+  .lh-table tbody td {
+    padding: 9px 12px;
+    border-bottom: 1px solid rgba(30, 41, 59, 0.7);
+    color: #e2e8f0;
+    white-space: nowrap;
+  }
+  .lh-badge {
+    font-size: 10px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 6px;
+    display: inline-block;
+  }
+  @media print {
+    body * {
+      visibility: hidden;
+    }
+    #lh-pro-root,
+    #lh-pro-root * {
+      visibility: visible;
+    }
+    #lh-pro-root {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 100%;
+      background: #ffffff !important;
+      color: #000000 !important;
+    }
+    .lh-no-print {
+      display: none !important;
+    }
+    .lh-table-wrap {
+      max-height: none !important;
+      overflow: visible !important;
+      border: 1px solid #cbd5e1 !important;
+    }
+    .lh-table th,
+    .lh-table td {
+      color: #000000 !important;
+      background: #ffffff !important;
+      border-bottom: 1px solid #cbd5e1 !important;
+    }
+  }
+</style>
+
+<script>
+(function () {
+  const SB_URL = "https://kmpmwsqljcnbuuttuide.supabase.co";
+  const SB_KEY = "sb_publishable_0-6LGSWXEdOckKggatevKg_nBrBsEs3";
+
+  let lhClient = null;
+  let lhRawRecords = [];
+  let lhAnalyzedRecords = [];
+  let lhFilteredRecords = [];
+  let lhSelectedIds = new Set();
+  let lhCurrentPage = 1;
+  let lhPageSize = 25;
+  let lhModalRecordIndex = -1;
+
+  const lhFilter = {
+    deviceQuery: "",
+    coordQuery: "",
+    datePreset: "ALL",
+    customFrom: "",
+    customTo: "",
+    movement: "ALL",
+    minSpeed: "",
+    maxSpeed: "",
+    accuracy: "ALL",
+    battery: "ALL",
+    sortOrder: "NEWEST"
+  };
+
+  function getClient() {
+    if (!lhClient && window.supabase) {
+      lhClient = window.supabase.createClient(SB_URL, SB_KEY, {
+        auth: { persistSession: true, storage: window.sessionStorage }
+      });
+    }
+    return lhClient;
+  }
+
+  function escapeHtml(val) {
+    return String(val ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function formatBDTimestamp(ts) {
+    if (!ts) return "--";
+    return new Date(ts).toLocaleString("en-GB", {
+      timeZone: "Asia/Dhaka",
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hour12: true
+    });
+  }
+
+  function getBDDateISO(ts) {
+    return new Date(ts).toLocaleDateString("en-CA", { timeZone: "Asia/Dhaka" });
+  }
+
+  function haversineMeters(lat1, lon1, lat2, lon2) {
+    const R = 6371000;
+    const dLat = ((lat2 - lat1) * Math.PI) / 180;
+    const dLon = ((lon2 - lon1) * Math.PI) / 180;
+    const a =
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos((lat1 * Math.PI) / 180) *
+        Math.cos((lat2 * Math.PI) / 180) *
+        Math.sin(dLon / 2) *
+        Math.sin(dLon / 2);
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  function showToast(message, isError = false) {
+    let box = document.getElementById("lh-toast-container");
+    if (!box) {
+      box = document.createElement("div");
+      box.id = "lh-toast-container";
+      box.style.cssText = "position:fixed;bottom:20px;right:20px;z-index:9999;display:flex;flex-direction:column;gap:8px;";
+      document.body.appendChild(box);
+    }
+    const item = document.createElement("div");
+    item.style.cssText = `padding:9px 14px;border-radius:8px;font-size:12px;font-weight:600;color:#f8fafc;background:${
+      isError ? "#7f1d1d" : "#064e3b"
+    };border:1px solid ${isError ? "#f87171" : "#34d399"};box-shadow:0 8px 20px rgba(0,0,0,0.45);`;
+    item.textContent = message;
+    box.appendChild(item);
+    setTimeout(() => item.remove(), 3000);
+  }
+
+  function findHistoryContainer() {
+    const byId = document.getElementById("tab-history");
+    if (byId) return byId;
+
+    const headings = Array.from(document.querySelectorAll("h1, h2, h3, h4"));
+    const match = headings.find((h) => /^Location History$/i.test((h.textContent || "").trim()));
+    if (match) {
+      return match.closest("section, div[id^='tab-'], .tab-panel") || match.parentElement;
+    }
+    return null;
+  }
+
+  // Analyze GPS Data Quality non-destructively
+  function analyzeGPSDataQuality(records) {
+    const chrono = [...records]
+      .map((r, idx) => {
+        const ts = Number(r.recorded_at) || new Date(r.created_at).getTime();
+        const lat = Number(r.latitude);
+        const lng = Number(r.longitude);
+        const uid = r.id != null ? String(r.id) : `${r.device_id}_${ts}_${idx}`;
+        return {
+          ...r,
+          _uid: uid,
+          _ts: ts,
+          _lat: lat,
+          _lng: lng,
+          _speed: Number(r.speed_kmh || 0),
+          _acc: r.accuracy_meters != null ? Number(r.accuracy_meters) : null,
+          _bat: r.battery_percent != null ? Number(r.battery_percent) : null,
+          _move: (r.movement_type || "STILL").toUpperCase(),
+          _flags: []
+        };
+      })
+      .sort((a, b) => a._ts - b._ts);
+
+    const lastByDevice = new Map();
+
+    chrono.forEach((rec) => {
+      // 1. Missing or Invalid Coordinates
+      if (
+        isNaN(rec._lat) ||
+        isNaN(rec._lng) ||
+        rec._lat < -90 ||
+        rec._lat > 90 ||
+        rec._lng < -180 ||
+        rec._lng > 180 ||
+        (rec._lat === 0 && rec._lng === 0)
+      ) {
+        rec._flags.push("INVALID_COORDS");
+      }
+
+      // 2. Low-Accuracy GPS Point (> 50m)
+      if (rec._acc !== null && rec._acc > 50) {
+        rec._flags.push("LOW_ACCURACY");
+      }
+
+      const prev = lastByDevice.get(rec.device_id);
+      if (prev) {
+        const timeDiffSec = Math.abs(rec._ts - prev._ts) / 1000;
+        const sameCoords =
+          Math.abs(rec._lat - prev._lat) < 0.000001 &&
+          Math.abs(rec._lng - prev._lng) < 0.000001;
+
+        // 3. Duplicate GPS Record (identical timestamp or identical coords within 5 seconds)
+        if (rec._ts === prev._ts || (sameCoords && timeDiffSec <= 5)) {
+          rec._flags.push("DUPLICATE");
+        }
+
+        // 4. Unusually Large Recording Gap (> 30 minutes)
+        if (timeDiffSec > 30 * 60) {
+          rec._flags.push("LARGE_GAP");
+        }
+      }
+      lastByDevice.set(rec.device_id, rec);
+    });
+
+    return chrono;
+  }
+
+  async function loadLocationHistoryData() {
+    const statusText = document.getElementById("lh-load-status");
+    const tbody = document.getElementById("lh-table-body");
+    if (statusText) statusText.textContent = "Loading telemetry records...";
+    if (tbody) {
+      tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:24px;color:#94a3b8;">Fetching location history from database...</td></tr>';
+    }
+
+    const client = getClient();
+    if (!client) return;
+
+    try {
+      const { data, error } = await client
+        .from("device_locations")
+        .select("*")
+        .order("recorded_at", { ascending: false })
+        .limit(2000);
+
+      if (error) throw error;
+
+      lhRawRecords = data || [];
+      lhAnalyzedRecords = analyzeGPSDataQuality(lhRawRecords);
+
+      // Sync with top header device dropdown if a specific device is selected
+      const headerSelect = document.querySelector("header select");
+      if (headerSelect && headerSelect.value && headerSelect.value !== "ALL" && !lhFilter.deviceQuery) {
+        const selectedOptionText = headerSelect.options[headerSelect.selectedIndex]?.text || headerSelect.value;
+        lhFilter.deviceQuery = headerSelect.value;
+        const devInput = document.getElementById("lh-filter-device");
+        if (devInput) devInput.placeholder = `Filtered: ${selectedOptionText}`;
+      }
+
+      applyLocationHistoryFilters();
+      if (statusText) {
+        statusText.textContent = `Synced ${lhRawRecords.length} records • ${formatBDTimestamp(Date.now())}`;
+      }
+    } catch (err) {
+      if (tbody) {
+        tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;padding:24px;color:#fb7185;">Failed to load records: ${escapeHtml(
+          err.message || "Database error"
+        )}</td></tr>`;
+      }
+      if (statusText) statusText.textContent = "Sync error";
+    }
+  }
+
+  function applyLocationHistoryFilters() {
+    const now = Date.now();
+    const todayISO = getBDDateISO(now);
+    const yesterdayISO = getBDDateISO(now - 86400000);
+
+    lhFilteredRecords = lhAnalyzedRecords.filter((r) => {
+      // 1. Search by Device Name or ID
+      if (lhFilter.deviceQuery) {
+        const q = lhFilter.deviceQuery.toLowerCase();
+        const nameMatch = (r.device_name || "").toLowerCase().includes(q);
+        const idMatch = (r.device_id || "").toLowerCase().includes(q);
+        if (!nameMatch && !idMatch) return false;
+      }
+
+      // 2. Search by Latitude & Longitude
+      if (lhFilter.coordQuery) {
+        const cq = lhFilter.coordQuery.toLowerCase().replace(/\s+/g, "");
+        const latStr = isNaN(r._lat) ? "" : r._lat.toFixed(6);
+        const lngStr = isNaN(r._lng) ? "" : r._lng.toFixed(6);
+        const combined = `${latStr},${lngStr}`;
+        if (!latStr.includes(cq) && !lngStr.includes(cq) && !combined.includes(cq)) {
+          return false;
+        }
+      }
+
+      // 3. Date Preset / Custom Range
+      const recDateISO = getBDDateISO(r._ts);
+      if (lhFilter.datePreset === "TODAY" && recDateISO !== todayISO) return false;
+      if (lhFilter.datePreset === "YESTERDAY" && recDateISO !== yesterdayISO) return false;
+      if (lhFilter.datePreset === "7D" && now - r._ts > 7 * 86400000) return false;
+      if (lhFilter.datePreset === "30D" && now - r._ts > 30 * 86400000) return false;
+      if (lhFilter.datePreset === "CUSTOM") {
+        if (lhFilter.customFrom && r._ts < new Date(lhFilter.customFrom).getTime()) return false;
+        if (lhFilter.customTo && r._ts > new Date(lhFilter.customTo).getTime()) return false;
+      }
+
+      // 4. Movement Type
+      if (lhFilter.movement !== "ALL" && r._move !== lhFilter.movement) return false;
+
+      // 5. Min & Max Speed
+      if (lhFilter.minSpeed !== "" && r._speed < Number(lhFilter.minSpeed)) return false;
+      if (lhFilter.maxSpeed !== "" && r._speed > Number(lhFilter.maxSpeed)) return false;
+
+      // 6. GPS Accuracy Filter
+      if (lhFilter.accuracy === "HIGH" && (r._acc === null || r._acc > 15)) return false;
+      if (lhFilter.accuracy === "MODERATE" && (r._acc === null || r._acc <= 15 || r._acc > 50)) return false;
+      if (lhFilter.accuracy === "LOW" && (r._acc === null || r._acc <= 50)) return false;
+
+      // 7. Battery Level Filter
+      if (lhFilter.battery === "LOW" && (r._bat === null || r._bat > 20)) return false;
+      if (lhFilter.battery === "MEDIUM" && (r._bat === null || r._bat <= 20 || r._bat > 60)) return false;
+      if (lhFilter.battery === "HIGH" && (r._bat === null || r._bat <= 60)) return false;
+
+      return true;
+    });
+
+    // 8. Sort Order
+    lhFilteredRecords.sort((a, b) =>
+      lhFilter.sortOrder === "OLDEST" ? a._ts - b._ts : b._ts - a._ts
+    );
+
+    lhCurrentPage = 1;
+    renderSummaryAndAnalytics();
+    renderDataQualitySummary();
+    renderLocationHistoryTable();
+  }
+
+  function renderSummaryAndAnalytics() {
+    const total = lhFilteredRecords.length;
+
+    // Sort chronologically temporarily to compute distance & recording frequency
+    const chrono = [...lhFilteredRecords].sort((a, b) => a._ts - b._ts);
+
+    let totalMeters = 0;
+    let intervalSumSec = 0;
+    let intervalCount = 0;
+
+    for (let i = 1; i < chrono.length; i++) {
+      const prev = chrono[i - 1];
+      const curr = chrono[i];
+      if (prev.device_id === curr.device_id) {
+        const dtSec = (curr._ts - prev._ts) / 1000;
+        if (dtSec > 0 && dtSec <= 3600) {
+          intervalSumSec += dtSec;
+          intervalCount++;
+        }
+        if (!prev._flags.includes("INVALID_COORDS") && !curr._flags.includes("INVALID_COORDS")) {
+          const dist = haversineMeters(prev._lat, prev._lng, curr._lat, curr._lng);
+          const speedKmh = dtSec > 0 ? (dist / 1000) / (dtSec / 3600) : 0;
+          if (dist >= 3 && speedKmh <= 180) {
+            totalMeters += dist;
+          }
+        }
+      }
+    }
+
+    const movingRecs = lhFilteredRecords.filter((r) => r._speed > 0.5);
+    const avgMovingSpeed =
+      movingRecs.length > 0
+        ? movingRecs.reduce((acc, r) => acc + r._speed, 0) / movingRecs.length
+        : 0;
+
+    const accRecs = lhFilteredRecords.filter((r) => r._acc !== null && !isNaN(r._acc));
+    const avgAccuracy =
+      accRecs.length > 0
+        ? accRecs.reduce((acc, r) => acc + r._acc, 0) / accRecs.length
+        : null;
+
+    // Additional Analytics
+    const walkingCount = lhFilteredRecords.filter((r) => r._move === "WALKING").length;
+    const vehicleCount = lhFilteredRecords.filter((r) => r._move === "IN_VEHICLE").length;
+    const stillCount = lhFilteredRecords.filter((r) => r._move === "STILL").length;
+    const highestSpeed = lhFilteredRecords.reduce((max, r) => (r._speed > max ? r._speed : max), 0);
+
+    const batRecs = lhFilteredRecords.filter((r) => r._bat !== null && !isNaN(r._bat));
+    const avgBattery =
+      batRecs.length > 0
+        ? Math.round(batRecs.reduce((acc, r) => acc + r._bat, 0) / batRecs.length)
+        : null;
+
+    let freqText = "--";
+    if (intervalCount > 0) {
+      const avgSec = Math.round(intervalSumSec / intervalCount);
+      freqText = avgSec < 60 ? `Every ${avgSec}s` : `Every ${(avgSec / 60).toFixed(1)}m`;
+    }
+
+    setText("lh-sum-total", String(total));
+    setText("lh-sum-distance", `${(totalMeters / 1000).toFixed(2)} km`);
+    setText("lh-sum-speed", `${avgMovingSpeed.toFixed(1)} km/h`);
+    setText("lh-sum-accuracy", avgAccuracy !== null ? `±${Math.round(avgAccuracy)} m` : "--");
+
+    setText("lh-ana-walking", String(walkingCount));
+    setText("lh-ana-vehicle", String(vehicleCount));
+    setText("lh-ana-still", String(stillCount));
+    setText("lh-ana-max-speed", `${highestSpeed.toFixed(1)} km/h`);
+    setText("lh-ana-avg-battery", avgBattery !== null ? `${avgBattery}%` : "--");
+    setText("lh-ana-frequency", freqText);
+  }
+
+  function renderDataQualitySummary() {
+    const dupCount = lhFilteredRecords.filter((r) => r._flags.includes("DUPLICATE")).length;
+    const lowAccCount = lhFilteredRecords.filter((r) => r._flags.includes("LOW_ACCURACY")).length;
+    const gapCount = lhFilteredRecords.filter((r) => r._flags.includes("LARGE_GAP")).length;
+    const invalidCount = lhFilteredRecords.filter((r) => r._flags.includes("INVALID_COORDS")).length;
+
+    setText("lh-dq-duplicates", String(dupCount));
+    setText("lh-dq-lowacc", String(lowAccCount));
+    setText("lh-dq-gaps", String(gapCount));
+    setText("lh-dq-invalid", String(invalidCount));
+  }
+
+  function renderQualityBadge(flags) {
+    if (!flags || flags.length === 0) {
+      return '<span class="lh-badge" style="background:rgba(16,185,129,0.14);color:#34d399;border:1px solid rgba(16,185,129,0.3);">Valid</span>';
+    }
+    const labels = {
+      INVALID_COORDS: { text: "Invalid Coords", bg: "rgba(244,63,94,0.18)", color: "#fb7185" },
+      LOW_ACCURACY: { text: "Low Accuracy", bg: "rgba(245,158,11,0.18)", color: "#fbbf24" },
+      DUPLICATE: { text: "Duplicate", bg: "rgba(168,85,247,0.18)", color: "#c084fc" },
+      LARGE_GAP: { text: "Sync Gap", bg: "rgba(56,189,248,0.18)", color: "#38bdf8" }
+    };
+    return flags
+      .map((f) => {
+        const info = labels[f] || { text: f, bg: "#1e293b", color: "#cbd5e1" };
+        return `<span class="lh-badge" style="background:${info.bg};color:${info.color};margin-right:3px;">${info.text}</span>`;
+      })
+      .join("");
+  }
+
+  function renderLocationHistoryTable() {
+    const tbody = document.getElementById("lh-table-body");
+    const pageInfo = document.getElementById("lh-page-info");
+    const selectAllCb = document.getElementById("lh-select-all");
+    if (!tbody) return;
+
+    updateSelectionToolbar();
+
+    if (lhFilteredRecords.length === 0) {
+      tbody.innerHTML =
+        '<tr><td colspan="9" style="text-align:center;padding:32px;color:#94a3b8;">No location records match your current filter criteria.</td></tr>';
+      if (pageInfo) pageInfo.textContent = "0 records";
+      if (selectAllCb) selectAllCb.checked = false;
+      return;
+    }
+
+    const totalPages = Math.ceil(lhFilteredRecords.length / lhPageSize);
+    if (lhCurrentPage > totalPages) lhCurrentPage = totalPages;
+    const startIdx = (lhCurrentPage - 1) * lhPageSize;
+    const pageSlice = lhFilteredRecords.slice(startIdx, startIdx + lhPageSize);
+
+    if (selectAllCb) {
+      selectAllCb.checked = pageSlice.length > 0 && pageSlice.every((r) => lhSelectedIds.has(r._uid));
+    }
+
+    tbody.innerHTML = pageSlice
+      .map((r, localIdx) => {
+        const globalIdx = startIdx + localIdx;
+        const isChecked = lhSelectedIds.has(r._uid);
+        const coordText = r._flags.includes("INVALID_COORDS")
+          ? "Invalid Coordinates"
+          : `${r._lat.toFixed(5)}, ${r._lng.toFixed(5)}`;
+
+        const moveColor =
+          r._move === "IN_VEHICLE"
+            ? "background:rgba(56,189,248,0.16);color:#38bdf8;"
+            : r._move === "WALKING"
+            ? "background:rgba(16,185,129,0.16);color:#34d399;"
+            : "background:rgba(148,163,184,0.16);color:#cbd5e1;";
+
+        return `
+        <tr>
+          <td>
+            <input type="checkbox" class="lh-row-cb" data-uid="${escapeHtml(r._uid)}" ${isChecked ? "checked" : ""} />
+          </td>
+          <td class="font-mono text-xs">${formatBDTimestamp(r._ts)}</td>
+          <td>
+            <div class="font-semibold text-white">${escapeHtml(r.device_name || r.device_id)}</div>
+            <div class="text-[10px] font-mono text-slate-400">${escapeHtml(r.device_id)}</div>
+          </td>
+          <td>
+            <div class="font-mono text-cyan-300">${coordText}</div>
+            <div class="mt-0.5">${renderQualityBadge(r._flags)}</div>
+          </td>
+          <td class="font-mono">${r._speed.toFixed(1)} km/h</td>
+          <td><span class="lh-badge" style="${moveColor}">${escapeHtml(r._move)}</span></td>
+          <td class="font-mono">${r._acc !== null ? `±${Math.round(r._acc)} m` : "--"}</td>
+          <td class="font-mono">${r._bat !== null ? `${r._bat}%` : "--"}</td>
+          <td class="lh-no-print">
+            <div class="flex items-center gap-1">
+              <button type="button" data-action="details" data-idx="${globalIdx}" title="View Details" class="lh-btn py-1 px-2 text-[11px]">
+                Details
+              </button>
+              <a href="https://www.google.com/maps?q=${r._lat},${r._lng}" target="_blank" title="View on Google Maps" class="lh-btn py-1 px-2 text-[11px]">
+                Map
+              </a>
+              <button type="button" data-action="copy" data-coords="${r._lat.toFixed(6)}, ${r._lng.toFixed(6)}" title="Copy Coordinates" class="lh-btn py-1 px-2 text-[11px]">
+                Copy
+              </button>
+            </div>
+          </td>
+        </tr>`;
+      })
+      .join("");
+
+    if (pageInfo) {
+      pageInfo.textContent = `Showing ${startIdx + 1}–${Math.min(
+        startIdx + lhPageSize,
+        lhFilteredRecords.length
+      )} of ${lhFilteredRecords.length} records (Page ${lhCurrentPage} of ${totalPages})`;
+    }
+
+    document.getElementById("lh-prev-btn").disabled = lhCurrentPage <= 1;
+    document.getElementById("lh-next-btn").disabled = lhCurrentPage >= totalPages;
+  }
+
+  function updateSelectionToolbar() {
+    const countEl = document.getElementById("lh-selected-count");
+    const exportSelBtn = document.getElementById("lh-export-selected");
+    const deleteSelBtn = document.getElementById("lh-delete-selected");
+    const count = lhSelectedIds.size;
+
+    if (countEl) countEl.textContent = `${count} selected`;
+    if (exportSelBtn) exportSelBtn.disabled = count === 0;
+    if (deleteSelBtn) deleteSelBtn.disabled = count === 0;
+  }
+
+  // =========================================================================
+  // LOCATION DETAILS MODAL WITH PREVIOUS / NEXT NAVIGATION
+  // =========================================================================
+  function openLocationDetailsModal(index) {
+    if (index < 0 || index >= lhFilteredRecords.length) return;
+    lhModalRecordIndex = index;
+    const rec = lhFilteredRecords[index];
+
+    let modal = document.getElementById("lh-details-modal");
+    if (!modal) {
+      modal = document.createElement("div");
+      modal.id = "lh-details-modal";
+      modal.className = "fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4";
+      document.body.appendChild(modal);
+    }
+
+    modal.classList.remove("hidden");
+    modal.innerHTML = `
+      <div class="w-full max-w-lg lh-card border border-cyan-500/40 p-5 space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+          <div>
+            <h3 class="text-sm font-bold text-white">Location Telemetry Details</h3>
+            <p class="text-[11px] font-mono text-slate-400">Record ${index + 1} of ${lhFilteredRecords.length}</p>
+          </div>
+          <button type="button" id="lh-modal-close" class="lh-btn py-1 px-2.5">Close</button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5 text-xs">
+          <div class="p-2.5 rounded-lg bg-[#060b14] border border-slate-800 col-span-2">
+            <span class="text-[10px] text-slate-400 block">Full Date & Timestamp (BD Time)</span>
+            <strong class="font-mono text-white">${formatBDTimestamp(rec._ts)}</strong>
+          </div>
+          <div class="p-2.5 rounded-lg bg-[#060b14] border border-slate-800">
+            <span class="text-[10px] text-slate-400 block">Device Name</span>
+            <strong class="text-cyan-300">${escapeHtml(rec.device_name || rec.device_id)}</strong>
+          </div>
+          <div class="p-2.5 rounded-lg bg-[#060b14] border border-slate-800">
+            <span class="text-[10px] text-slate-400 block">Device ID</span>
+            <strong class="font-mono text-slate-200">${escapeHtml(rec.device_id)}</strong>
+          </div>
+          <div class="p-2.5 rounded-lg bg-[#060b14] border border-slate-800">
+            <span class="text-[10px] text-slate-400 block">Latitude</span>
+            <strong class="font-mono text-white">${isNaN(rec._lat) ? "Invalid" : rec._lat.toFixed(6)}</strong>
+          </div>
+          <div class="p-2.5 rounded-lg bg-[#060b14] border border-slate-800">
+            <span class="text-[10px] text-slate-400 block">Longitude</span>
+            <strong class="font-mono text-white">${isNaN(rec._lng) ? "Invalid" : rec._lng.toFixed(6)}</strong>
+          </div>
+          <div class="p-2.5 rounded-lg bg-[#060b14] border border-slate-800">
+            <span class="text-[10px] text-slate-400 block">Recorded Speed</span>
+            <strong class="font-mono text-white">${rec._speed.toFixed(1)} km/h</strong>
+          </div>
+          <div class="p-2.5 rounded-lg bg-[#060b14] border border-slate-800">
+            <span class="text-[10px] text-slate-400 block">Movement Classification</span>
+            <strong class="text-emerald-400">${escapeHtml(rec._move)}</strong>
+          </div>
+          <div class="p-2.5 rounded-lg bg-[#060b14] border border-slate-800">
+            <span class="text-[10px] text-slate-400 block">GPS Accuracy</span>
+            <strong class="font-mono text-white">${rec._acc !== null ? `±${Math.round(rec._acc)} meters` : "Unavailable"}</strong>
+          </div>
+          <div class="p-2.5 rounded-lg bg-[#060b14] border border-slate-800">
+            <span class="text-[10px] text-slate-400 block">Battery Percentage</span>
+            <strong class="font-mono text-white">${rec._bat !== null ? `${rec._bat}%` : "Unavailable"}</strong>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800">
+          <div class="flex gap-1.5">
+            <button type="button" id="lh-modal-prev" ${index <= 0 ? "disabled" : ""} class="lh-btn">Previous</button>
+            <button type="button" id="lh-modal-next" ${index >= lhFilteredRecords.length - 1 ? "disabled" : ""} class="lh-btn">Next</button>
+          </div>
+          <a href="https://www.google.com/maps?q=${rec._lat},${rec._lng}" target="_blank" class="lh-btn lh-btn-primary">
+            Open Google Maps
+          </a>
+        </div>
+      </div>
+    `;
+
+    document.getElementById("lh-modal-close").onclick = () => modal.classList.add("hidden");
+    document.getElementById("lh-modal-prev").onclick = () => openLocationDetailsModal(lhModalRecordIndex - 1);
+    document.getElementById("lh-modal-next").onclick = () => openLocationDetailsModal(lhModalRecordIndex + 1);
+  }
+
+  // =========================================================================
+  // EXPORT & AUTHORIZED BULK DELETE
+  // =========================================================================
+  function downloadRecordsCSV(recordsList, filenamePrefix) {
+    if (!recordsList || recordsList.length === 0) {
+      showToast("No records available to export", true);
+      return;
+    }
+
+    const headers = [
+      "Timestamp_BD",
+      "Device_Name",
+      "Device_ID",
+      "Latitude",
+      "Longitude",
+      "Speed_KMH",
+      "Movement_Type",
+      "GPS_Accuracy_M",
+      "Battery_Percent",
+      "Data_Quality"
+    ];
+
+    const rows = recordsList.map((r) =>
+      [
+        `"${formatBDTimestamp(r._ts)}"`,
+        `"${(r.device_name || "").replace(/"/g, '""')}"`,
+        `"${r.device_id}"`,
+        isNaN(r._lat) ? "" : r._lat.toFixed(6),
+        isNaN(r._lng) ? "" : r._lng.toFixed(6),
+        r._speed.toFixed(1),
+        `"${r._move}"`,
+        r._acc !== null ? Math.round(r._acc) : "",
+        r._bat !== null ? r._bat : "",
+        `"${r._flags.length ? r._flags.join("|") : "Valid"}"`
+      ].join(",")
+    );
+
+    const csv = "data:text/csv;charset=utf-8," + [headers.join(","), ...rows].join("\n");
+    const a = document.createElement("a");
+    a.href = encodeURI(csv);
+    a.download = `${filenamePrefix}_${Date.now()}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    showToast(`Exported ${recordsList.length} records to CSV`);
+  }
+
+  async function deleteSelectedRecordsAuthorized() {
+    if (lhSelectedIds.size === 0) return;
+
+    const selectedObjs = lhFilteredRecords.filter((r) => lhSelectedIds.has(r._uid));
+    const dbIds = selectedObjs.map((r) => r.id).filter((id) => id != null);
+
+    if (dbIds.length === 0) {
+      showToast("Selected records cannot be deleted without primary IDs", true);
+      return;
+    }
+
+    const confirmed = confirm(
+      `CONFIRM AUTHORIZED DELETION: Permanently delete ${dbIds.length} selected GPS record(s) from the database? This cannot be undone.`
+    );
+    if (!confirmed) return;
+
+    const client = getClient();
+    if (!client) return;
+
+    try {
+      const { error } = await client.from("device_locations").delete().in("id", dbIds);
+      if (error) throw error;
+
+      // Audit log entry
+      const { data: sessionData } = await client.auth.getSession();
+      const adminEmail = sessionData?.session?.user?.email || "Admin";
+      await client.from("visit_audit_logs").insert({
+        admin_email: adminEmail,
+        action_type: "BULK_DELETE_LOCATIONS",
+        target_ref: `${dbIds.length}_records`,
+        details: `Deleted ${dbIds.length} location history records`
+      });
+
+      lhSelectedIds.clear();
+      showToast(`Deleted ${dbIds.length} records`);
+      await loadLocationHistoryData();
+    } catch (err) {
+      showToast("Delete failed: " + (err.message || "Permission denied"), true);
+    }
+  }
+
+  function setText(id, text) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = text;
+  }
+
+  function buildLocationHistoryProUI() {
+    const container = findHistoryContainer();
+    if (!container || document.getElementById("lh-pro-root")) return;
+
+    container.innerHTML = `
+      <div id="lh-pro-root" class="space-y-4">
+        <!-- Header & Export Controls -->
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
+          <div>
+            <h2 class="text-base font-bold text-white">Location History & GPS Data Management</h2>
+            <p id="lh-load-status" class="text-xs text-slate-400">Initializing...</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5 lh-no-print">
+            <button type="button" id="lh-btn-refresh" class="lh-btn">Refresh</button>
+            <button type="button" id="lh-export-selected" disabled class="lh-btn">Export Selected CSV</button>
+            <button type="button" id="lh-export-filtered" class="lh-btn lh-btn-primary">Export Filtered CSV</button>
+            <button type="button" id="lh-btn-pdf" class="lh-btn">PDF / Print Report</button>
+          </div>
+        </div>
+
+        <!-- 2. Four Summary Cards -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div class="lh-card p-3.5">
+            <span class="text-[11px] text-slate-400 block">Total Location Records</span>
+            <strong id="lh-sum-total" class="text-xl font-mono font-bold text-white mt-0.5 block">0</strong>
+          </div>
+          <div class="lh-card p-3.5">
+            <span class="text-[11px] text-slate-400 block">Estimated Distance Covered</span>
+            <strong id="lh-sum-distance" class="text-xl font-mono font-bold text-cyan-400 mt-0.5 block">0.00 km</strong>
+          </div>
+          <div class="lh-card p-3.5">
+            <span class="text-[11px] text-slate-400 block">Average Moving Speed</span>
+            <strong id="lh-sum-speed" class="text-xl font-mono font-bold text-emerald-400 mt-0.5 block">0.0 km/h</strong>
+          </div>
+          <div class="lh-card p-3.5">
+            <span class="text-[11px] text-slate-400 block">Average GPS Accuracy</span>
+            <strong id="lh-sum-accuracy" class="text-xl font-mono font-bold text-amber-300 mt-0.5 block">--</strong>
+          </div>
+        </div>
+
+        <!-- 8. Additional Telemetry & Movement Analytics Strip -->
+        <div class="lh-card p-3 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-xs">
+          <div>
+            <span class="text-[10px] text-slate-400 block">Walking Records</span>
+            <strong id="lh-ana-walking" class="font-mono text-emerald-400">0</strong>
+          </div>
+          <div>
+            <span class="text-[10px] text-slate-400 block">Vehicle Movement</span>
+            <strong id="lh-ana-vehicle" class="font-mono text-cyan-300">0</strong>
+          </div>
+          <div>
+            <span class="text-[10px] text-slate-400 block">Still Records</span>
+            <strong id="lh-ana-still" class="font-mono text-slate-200">0</strong>
+          </div>
+          <div>
+            <span class="text-[10px] text-slate-400 block">Highest Recorded Speed</span>
+            <strong id="lh-ana-max-speed" class="font-mono text-amber-300">0.0 km/h</strong>
+          </div>
+          <div>
+            <span class="text-[10px] text-slate-400 block">Average Battery Level</span>
+            <strong id="lh-ana-avg-battery" class="font-mono text-white">--</strong>
+          </div>
+          <div>
+            <span class="text-[10px] text-slate-400 block">Recording Frequency</span>
+            <strong id="lh-ana-frequency" class="font-mono text-cyan-300">--</strong>
+          </div>
+        </div>
+
+        <!-- 7. GPS Data Quality Analysis Bar -->
+        <div class="lh-card p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span class="font-semibold text-slate-300">GPS Data Quality Diagnostics:</span>
+          <div class="flex flex-wrap items-center gap-3 font-mono text-[11px]">
+            <span class="text-purple-300">Duplicates: <strong id="lh-dq-duplicates">0</strong></span>
+            <span class="text-amber-300">Low Accuracy (&gt;50m): <strong id="lh-dq-lowacc">0</strong></span>
+            <span class="text-cyan-300">Large Gaps (&gt;30m): <strong id="lh-dq-gaps">0</strong></span>
+            <span class="text-rose-400">Invalid Coords: <strong id="lh-dq-invalid">0</strong></span>
+          </div>
+        </div>
+
+        <!-- 3. Advanced Search & Filter Toolbar -->
+        <div class="lh-card p-3.5 space-y-2.5 lh-no-print">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2">
+            <input type="text" id="lh-filter-device" placeholder="Search Device Name / ID..." class="lh-input" />
+            <input type="text" id="lh-filter-coords" placeholder="Search Lat, Lng..." class="lh-input" />
+            <select id="lh-filter-date" class="lh-input">
+              <option value="ALL">All Dates</option>
+              <option value="TODAY">Today</option>
+              <option value="YESTERDAY">Yesterday</option>
+              <option value="7D">Last 7 Days</option>
+              <option value="30D">Last 30 Days</option>
+              <option value="CUSTOM">Custom Date & Time</option>
+            </select>
+            <select id="lh-filter-movement" class="lh-input">
+              <option value="ALL">Movement: All</option>
+              <option value="WALKING">WALKING</option>
+              <option value="IN_VEHICLE">IN_VEHICLE</option>
+              <option value="STILL">STILL</option>
+            </select>
+            <select id="lh-filter-accuracy" class="lh-input">
+              <option value="ALL">GPS Accuracy: All</option>
+              <option value="HIGH">High (&le; 15m)</option>
+              <option value="MODERATE">Moderate (16m – 50m)</option>
+              <option value="LOW">Low (&gt; 50m)</option>
+            </select>
+            <select id="lh-filter-battery" class="lh-input">
+              <option value="ALL">Battery Level: All</option>
+              <option value="HIGH">High (&gt; 60%)</option>
+              <option value="MEDIUM">Medium (21% – 60%)</option>
+              <option value="LOW">Low (&le; 20%)</option>
+            </select>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <input type="number" id="lh-filter-min-speed" placeholder="Min Speed" min="0" class="lh-input w-24" />
+              <input type="number" id="lh-filter-max-speed" placeholder="Max Speed" min="0" class="lh-input w-24" />
+              <div id="lh-custom-dt-box" class="hidden flex flex-wrap items-center gap-1.5">
+                <input type="datetime-local" id="lh-custom-from" class="lh-input" />
+                <span class="text-slate-500 text-xs">to</span>
+                <input type="datetime-local" id="lh-custom-to" class="lh-input" />
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2 ml-auto">
+              <select id="lh-filter-sort" class="lh-input">
+                <option value="NEWEST">Sort: Newest First</option>
+                <option value="OLDEST">Sort: Oldest First</option>
+              </select>
+              <button type="button" id="lh-reset-filters" class="lh-btn">Reset All Filters</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bulk Selection & Rows Per Page Toolbar -->
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs lh-no-print">
+          <div class="flex items-center gap-2.5">
+            <span id="lh-selected-count" class="font-mono text-cyan-300">0 selected</span>
+            <button type="button" id="lh-delete-selected" disabled class="lh-btn text-rose-400 border-rose-500/40">
+              Delete Selected
+            </button>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <span class="text-slate-400">Rows per page:</span>
+            <select id="lh-page-size" class="lh-input py-1">
+              <option value="25" selected>25</option>
+              <option value="50">50</option>
+              <option value="100">100</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- 4. Improved 9-Column Location History Table -->
+        <div class="lh-table-wrap">
+          <table class="lh-table">
+            <thead>
+              <tr>
+                <th style="width:36px;"><input type="checkbox" id="lh-select-all" /></th>
+                <th>Timestamp (BD Time)</th>
+                <th>Device</th>
+                <th>Coordinates (Lat, Lng)</th>
+                <th>Speed</th>
+                <th>Movement Type</th>
+                <th>GPS Accuracy</th>
+                <th>Battery Level</th>
+                <th class="lh-no-print">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="lh-table-body"></tbody>
+          </table>
+        </div>
+
+        <!-- Pagination Footer -->
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400 lh-no-print">
+          <span id="lh-page-info">0 records</span>
+          <div class="flex items-center gap-1.5">
+            <button type="button" id="lh-prev-btn" class="lh-btn">Previous</button>
+            <button type="button" id="lh-next-btn" class="lh-btn">Next</button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    // Bind Filter Inputs
+    document.getElementById("lh-filter-device").oninput = (e) => {
+      lhFilter.deviceQuery = e.target.value.trim();
+      applyLocationHistoryFilters();
+    };
+    document.getElementById("lh-filter-coords").oninput = (e) => {
+      lhFilter.coordQuery = e.target.value.trim();
+      applyLocationHistoryFilters();
+    };
+    document.getElementById("lh-filter-date").onchange = (e) => {
+      lhFilter.datePreset = e.target.value;
+      const customBox = document.getElementById("lh-custom-dt-box");
+      if (lhFilter.datePreset === "CUSTOM") customBox.classList.remove("hidden");
+      else customBox.classList.add("hidden");
+      applyLocationHistoryFilters();
+    };
+    document.getElementById("lh-custom-from").onchange = (e) => {
+      lhFilter.customFrom = e.target.value;
+      applyLocationHistoryFilters();
+    };
+    document.getElementById("lh-custom-to").onchange = (e) => {
+      lhFilter.customTo = e.target.value;
+      applyLocationHistoryFilters();
+    };
+    document.getElementById("lh-filter-movement").onchange = (e) => {
+      lhFilter.movement = e.target.value;
+      applyLocationHistoryFilters();
+    };
+    document.getElementById("lh-filter-accuracy").onchange = (e) => {
+      lhFilter.accuracy = e.target.value;
+      applyLocationHistoryFilters();
+    };
+    document.getElementById("lh-filter-battery").onchange = (e) => {
+      lhFilter.battery = e.target.value;
+      applyLocationHistoryFilters();
+    };
+    document.getElementById("lh-filter-min-speed").oninput = (e) => {
+      lhFilter.minSpeed = e.target.value;
+      applyLocationHistoryFilters();
+    };
+    document.getElementById("lh-filter-max-speed").oninput = (e) => {
+      lhFilter.maxSpeed = e.target.value;
+      applyLocationHistoryFilters();
+    };
+    document.getElementById("lh-filter-sort").onchange = (e) => {
+      lhFilter.sortOrder = e.target.value;
+      applyLocationHistoryFilters();
+    };
+
+    document.getElementById("lh-reset-filters").onclick = () => {
+      lhFilter.deviceQuery = "";
+      lhFilter.coordQuery = "";
+      lhFilter.datePreset = "ALL";
+      lhFilter.customFrom = "";
+      lhFilter.customTo = "";
+      lhFilter.movement = "ALL";
+      lhFilter.minSpeed = "";
+      lhFilter.maxSpeed = "";
+      lhFilter.accuracy = "ALL";
+      lhFilter.battery = "ALL";
+      lhFilter.sortOrder = "NEWEST";
+
+      document.getElementById("lh-filter-device").value = "";
+      document.getElementById("lh-filter-device").placeholder = "Search Device Name / ID...";
+      document.getElementById("lh-filter-coords").value = "";
+      document.getElementById("lh-filter-date").value = "ALL";
+      document.getElementById("lh-custom-dt-box").classList.add("hidden");
+      document.getElementById("lh-filter-movement").value = "ALL";
+      document.getElementById("lh-filter-accuracy").value = "ALL";
+      document.getElementById("lh-filter-battery").value = "ALL";
+      document.getElementById("lh-filter-min-speed").value = "";
+      document.getElementById("lh-filter-max-speed").value = "";
+      document.getElementById("lh-filter-sort").value = "NEWEST";
+
+      applyLocationHistoryFilters();
+    };
+
+    // Pagination & Rows per page
+    document.getElementById("lh-page-size").onchange = (e) => {
+      lhPageSize = Number(e.target.value) || 25;
+      lhCurrentPage = 1;
+      renderLocationHistoryTable();
+    };
+    document.getElementById("lh-prev-btn").onclick = () => {
+      if (lhCurrentPage > 1) {
+        lhCurrentPage--;
+        renderLocationHistoryTable();
+      }
+    };
+    document.getElementById("lh-next-btn").onclick = () => {
+      const totalPages = Math.ceil(lhFilteredRecords.length / lhPageSize);
+      if (lhCurrentPage < totalPages) {
+        lhCurrentPage++;
+        renderLocationHistoryTable();
+      }
+    };
+
+    // Bulk Selection & Exports
+    document.getElementById("lh-select-all").onchange = (e) => {
+      const startIdx = (lhCurrentPage - 1) * lhPageSize;
+      const pageSlice = lhFilteredRecords.slice(startIdx, startIdx + lhPageSize);
+      pageSlice.forEach((r) => {
+        if (e.target.checked) lhSelectedIds.add(r._uid);
+        else lhSelectedIds.delete(r._uid);
+      });
+      renderLocationHistoryTable();
+    };
+
+    document.getElementById("lh-btn-refresh").onclick = loadLocationHistoryData;
+    document.getElementById("lh-export-filtered").onclick = () =>
+      downloadRecordsCSV(lhFilteredRecords, "ORBIT_Filtered_Location_History");
+    document.getElementById("lh-export-selected").onclick = () => {
+      const selected = lhFilteredRecords.filter((r) => lhSelectedIds.has(r._uid));
+      downloadRecordsCSV(selected, "ORBIT_Selected_Location_History");
+    };
+    document.getElementById("lh-btn-pdf").onclick = () => window.print();
+    document.getElementById("lh-delete-selected").onclick = deleteSelectedRecordsAuthorized;
+
+    // Row Checkbox & Action Delegation
+    container.addEventListener("change", (e) => {
+      if (e.target.classList.contains("lh-row-cb")) {
+        const uid = e.target.dataset.uid;
+        if (e.target.checked) lhSelectedIds.add(uid);
+        else lhSelectedIds.delete(uid);
+        updateSelectionToolbar();
+      }
+    });
+
+    container.addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-action]");
+      if (!btn) return;
+      const action = btn.dataset.action;
+
+      if (action === "details") {
+        openLocationDetailsModal(Number(btn.dataset.idx));
+      } else if (action === "copy") {
+        const coords = btn.dataset.coords;
+        if (navigator.clipboard) {
+          navigator.clipboard.writeText(coords);
+          showToast(`Copied: ${coords}`);
+        }
+      }
+    });
+
+    loadLocationHistoryData();
+  }
+
+  window.addEventListener("load", () => setTimeout(buildLocationHistoryProUI, 950));
+  const obs = new MutationObserver(() => buildLocationHistoryProUI());
+  obs.observe(document.body, { childList: true, subtree: true });
+})();
+</script>
 </body>
 </html>

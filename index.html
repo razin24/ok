@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
   <link rel="stylesheet" href="styles.css" />
 </head>
+   <style>
     :root {
       --bg-void: #030712;
       --bg-surface: #090f1d;
@@ -36,12 +37,10 @@
     html, body {
       margin: 0;
       padding: 0;
-      width: 100%;
-      min-height: 100vh;
-      overflow-x: hidden;
-      overflow-y: auto;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
       background-color: var(--bg-void);
-      background-image: radial-gradient(ellipse 80% 50% at 50% -15%, rgba(14, 165, 233, 0.09), transparent);
       color: var(--text-primary);
       font-family: 'Inter', system-ui, -apple-system, sans-serif;
       font-size: 13.5px;
@@ -83,26 +82,27 @@
       box-shadow: 0 25px 60px -12px rgba(0, 0, 0, 0.8);
     }
 
-    /* Dashboard Shell */
+    /* Locked Outer App Shell */
     #dashboard-app {
-      width: 100%;
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
     }
 
-    /* Enterprise Topbar */
+    /* Fixed Topbar (Never Moves) */
     .topbar {
-      position: sticky;
+      position: fixed;
       top: 0;
-      z-index: 50;
-      min-height: var(--topbar-h);
-      background: rgba(9, 15, 29, 0.88);
-      backdrop-filter: blur(14px);
+      left: 0;
+      right: 0;
+      z-index: 60;
+      height: var(--topbar-h);
+      background: var(--bg-surface);
       border-bottom: 1px solid var(--border-subtle);
       padding: 8px 20px;
       display: flex;
-      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
@@ -112,7 +112,7 @@
       display: flex;
       align-items: center;
       gap: 12px;
-      flex-wrap: wrap;
+      min-width: 0;
     }
 
     .brand-title {
@@ -154,18 +154,14 @@
       box-shadow: 0 0 8px #10b981;
     }
 
-    /* Workspace Layout */
-    .workspace-grid {
-      flex: 1 0 auto;
-      display: grid;
-      grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
-      align-items: start;
-    }
-
+    /* Fixed Sidebar (Never Moves with Content Scroll) */
     .sidebar {
-      position: sticky;
+      position: fixed;
       top: var(--topbar-h);
-      height: calc(100vh - var(--topbar-h));
+      left: 0;
+      bottom: 0;
+      width: var(--sidebar-w);
+      z-index: 50;
       overflow-y: auto;
       background: var(--bg-surface);
       border-right: 1px solid var(--border-subtle);
@@ -226,8 +222,24 @@
       border-radius: 999px;
     }
 
-    /* Main Workspace */
+    /* Independent Scrollable Right Workspace */
+    .workspace-grid {
+      position: fixed;
+      top: var(--topbar-h);
+      left: var(--sidebar-w);
+      right: 0;
+      bottom: 0;
+      overflow-y: auto;
+      overflow-x: hidden;
+      background-color: var(--bg-void);
+      background-image: radial-gradient(ellipse 80% 50% at 50% -15%, rgba(14, 165, 233, 0.09), transparent);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
     .main-content {
+      flex: 1 0 auto;
       min-width: 0;
       padding: 20px;
       display: flex;
@@ -243,11 +255,12 @@
       gap: 18px;
     }
 
-    /* Footer */
+    /* Footer inside scrollable right workspace */
     .footerbar {
+      margin-top: 20px;
       background: var(--bg-surface);
       border-top: 1px solid var(--border-subtle);
-      padding: 10px 20px;
+      padding: 12px 20px;
       display: flex;
       flex-wrap: wrap;
       align-items: center;
@@ -492,9 +505,15 @@
     }
 
     @media print {
-      body * { visibility: hidden; }
+      html, body, #dashboard-app, .workspace-grid {
+        position: static !important;
+        height: auto !important;
+        overflow: visible !important;
+        left: 0 !important;
+        top: 0 !important;
+      }
+      .topbar, .sidebar, .footerbar { display: none !important; }
       #tab-reports, #tab-reports * { visibility: visible; }
-      #tab-reports { position: absolute; left: 0; top: 0; width: 100%; }
     }
 
     @media (max-width: 1280px) {
@@ -502,13 +521,8 @@
     }
 
     @media (max-width: 1023px) {
-      .workspace-grid { grid-template-columns: minmax(0, 1fr); }
+      .workspace-grid { left: 0; }
       .sidebar {
-        position: fixed;
-        top: var(--topbar-h);
-        bottom: 0;
-        left: 0;
-        height: calc(100vh - var(--topbar-h));
         width: 240px;
         z-index: 80;
         transform: translateX(-105%);

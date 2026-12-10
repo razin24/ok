@@ -6422,5 +6422,591 @@
   obs.observe(document.body, { childList: true, subtree: true });
 })();
 </script>
+  <style>
+  /* 1. GLOBAL 100VH SHELL & OVERFLOW PREVENTION */
+  html, body {
+    max-width: 100vw;
+    overflow-x: hidden;
+  }
+  @media (min-width: 1024px) {
+    #dashboard-app {
+      height: 100vh;
+      max-height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    #dashboard-app > div,
+    #dashboard-app main {
+      min-height: 0;
+      min-width: 0;
+    }
+    #dashboard-app main {
+      overflow-y: auto;
+      overflow-x: hidden;
+    }
+  }
+  .tab-panel {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .leaflet-container {
+    max-width: 100% !important;
+    z-index: 10;
+  }
+  .sys-card {
+    background: #0b1424;
+    border: 1px solid rgba(51, 65, 85, 0.75);
+    border-radius: 12px;
+  }
+  .sys-input {
+    background: #060b14;
+    border: 1px solid rgba(51, 65, 85, 0.9);
+    color: #e2e8f0;
+    border-radius: 8px;
+    padding: 7px 11px;
+    font-size: 12px;
+    outline: none;
+    width: 100%;
+  }
+  .sys-input:focus {
+    border-color: #22d3ee;
+  }
+  .sys-btn {
+    border-radius: 8px;
+    padding: 6px 12px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    border: 1px solid rgba(51, 65, 85, 0.85);
+    background: #0f1b2e;
+    color: #cbd5e1;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: border-color 0.15s ease, color 0.15s ease;
+  }
+  .sys-btn:hover:not(:disabled) {
+    border-color: #22d3ee;
+    color: #22d3ee;
+  }
+  .sys-btn-primary {
+    background: #0891b2;
+    border-color: #0891b2;
+    color: #ffffff;
+  }
+  .sys-btn-primary:hover:not(:disabled) {
+    background: #0e7490;
+    color: #ffffff;
+  }
+</style>
+
+<script>
+(function () {
+  const SB_URL = "https://kmpmwsqljcnbuuttuide.supabase.co";
+  const SB_KEY = "sb_publishable_0-6LGSWXEdOckKggatevKg_nBrBsEs3";
+
+  // Singleton Supabase client to prevent duplicate GoTrueClient instances
+  window.__ORBIT_SB__ =
+    window.__ORBIT_SB__ ||
+    (window.supabase
+      ? window.supabase.createClient(SB_URL, SB_KEY, {
+          auth: { persistSession: true, storage: window.sessionStorage }
+        })
+      : null);
+
+  const sb = window.__ORBIT_SB__;
+  let currentAdminEmail = "razinhowlader272@gmail.com";
+  let notificationsCache = [];
+
+  function esc(s) {
+    return String(s ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function formatBD(ts) {
+    if (!ts) return "--";
+    return new Date(ts).toLocaleString("en-GB", {
+      timeZone: "Asia/Dhaka",
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true
+    });
+  }
+
+  function sysToast(msg, isError = false) {
+    let host = document.getElementById("orbit-sys-toast");
+    if (!host) {
+      host = document.createElement("div");
+      host.id = "orbit-sys-toast";
+      host.style.cssText = "position:fixed;bottom:18px;right:18px;z-index:9999;display:flex;flex-direction:column;gap:8px;";
+      document.body.appendChild(host);
+    }
+    const el = document.createElement("div");
+    el.style.cssText = `padding:9px 14px;border-radius:8px;font-size:12px;font-weight:600;color:#f8fafc;background:${
+      isError ? "#7f1d1d" : "#064e3b"
+    };border:1px solid ${isError ? "#f87171" : "#34d399"};box-shadow:0 8px 20px rgba(0,0,0,0.45);`;
+    el.textContent = msg;
+    host.appendChild(el);
+    setTimeout(() => el.remove(), 3200);
+  }
+
+  function findTabContainer(tabId, headingRegex) {
+    const byId = document.getElementById(tabId);
+    if (byId) return byId;
+    const h = Array.from(document.querySelectorAll("h1, h2, h3, h4")).find((el) =>
+      headingRegex.test((el.textContent || "").trim())
+    );
+    return h ? h.closest("section, div[id^='tab-'], .tab-panel") || h.parentElement : null;
+  }
+
+  // =========================================================================
+  // 1. GLOBAL HEADER SEARCH, BELL & REFRESH CONTROLS
+  // =========================================================================
+  function bindGlobalHeaderControls() {
+    const header = document.querySelector("header");
+    if (!header || header.dataset.orbitBound === "1") return;
+    header.dataset.orbitBound = "1";
+
+    // Global Search Input
+    const searchInput = header.querySelector("input[type='text'], input[type='search']");
+    if (searchInput) {
+      searchInput.addEventListener("keydown", async (e) => {
+        if (e.key !== "Enter") return;
+        e.preventDefault();
+        const q = searchInput.value.trim().toLowerCase();
+        if (!q || !sb) return;
+
+        const { data } = await sb
+          .from("device_locations")
+          .select("device_id, device_name, latitude, longitude, recorded_at")
+          .order("recorded_at", { ascending: false })
+          .limit(200);
+
+        const match = (data || []).find(
+          (r) =>
+            (r.device_name || "").toLowerCase().includes(q) ||
+            (r.device_id || "").toLowerCase().includes(q) ||
+            `${r.latitude},${r.longitude}`.includes(q)
+        );
+
+        if (match) {
+          const sel = header.querySelector("select");
+          if (sel) {
+            sel.value = match.device_id;
+            sel.dispatchEvent(new Event("change"));
+          }
+          sysToast(`Focused: ${match.device_name || match.device_id} (${Number(match.latitude).toFixed(4)}, ${Number(match.longitude).toFixed(4)})`);
+        } else {
+          sysToast("No matching device or coordinate found", true);
+        }
+      });
+    }
+
+    // Header Bell Button -> Switch to Notifications Tab
+    const bellBtn = Array.from(header.querySelectorAll("button")).find((b) =>
+      b.innerHTML.includes("fa-bell")
+    );
+    if (bellBtn) {
+      bellBtn.onclick = () => {
+        const navBtn = Array.from(document.querySelectorAll("aside button, nav button")).find((b) =>
+          /Notifications/i.test(b.textContent || "")
+        );
+        if (navBtn) navBtn.click();
+      };
+    }
+
+    // Header Refresh Button -> Force Reload Data
+    const refreshBtn = Array.from(header.querySelectorAll("button")).find((b) =>
+      b.innerHTML.includes("fa-rotate") || b.innerHTML.includes("fa-sync")
+    );
+    if (refreshBtn) {
+      refreshBtn.addEventListener("click", () => {
+        loadNotificationsModule();
+        sysToast("Telemetry synchronized");
+      });
+    }
+  }
+
+  // =========================================================================
+  // 2. NOTIFICATIONS MODULE (READ/UNREAD, MARK ALL READ, DETAILS, DELETE)
+  // =========================================================================
+  async function loadNotificationsModule() {
+    const container = findTabContainer("tab-notifications", /^Notifications$/i);
+    if (!container || !sb) return;
+
+    if (!document.getElementById("notif-pro-root")) {
+      container.innerHTML = `
+        <div id="notif-pro-root" class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+            <div>
+              <h2 class="text-base font-bold text-white">Notifications & Geofence Alerts</h2>
+              <p class="text-xs text-slate-400">Real-time perimeter entry, exit, and system alert log.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" id="notif-mark-all-btn" class="sys-btn">Mark All as Read</button>
+              <button type="button" id="notif-refresh-btn" class="sys-btn sys-btn-primary">Refresh</button>
+            </div>
+          </div>
+          <div id="notif-list-container" class="space-y-2.5">
+            <p class="text-xs text-slate-400">Loading notifications...</p>
+          </div>
+        </div>
+      `;
+
+      document.getElementById("notif-refresh-btn").onclick = loadNotificationsModule;
+      document.getElementById("notif-mark-all-btn").onclick = async () => {
+        const unreadIds = notificationsCache.filter((n) => !n.is_read).map((n) => n.id);
+        if (!unreadIds.length) {
+          sysToast("All notifications are already read");
+          return;
+        }
+        const { error } = await sb.from("geofence_alerts").update({ is_read: true }).in("id", unreadIds);
+        if (error) {
+          sysToast("Run SQL update to persist read status", true);
+        } else {
+          sysToast("All notifications marked as read");
+        }
+        loadNotificationsModule();
+      };
+    }
+
+    const { data, error } = await sb
+      .from("geofence_alerts")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(100);
+
+    const listEl = document.getElementById("notif-list-container");
+    if (!listEl) return;
+
+    if (error) {
+      listEl.innerHTML = `<div class="sys-card p-4 text-xs text-rose-400">Error loading alerts: ${esc(error.message)}</div>`;
+      return;
+    }
+
+    notificationsCache = data || [];
+    const unreadCount = notificationsCache.filter((n) => !n.is_read).length;
+
+    // Update sidebar badge if present
+    const badge = document.getElementById("alert-badge");
+    if (badge) {
+      badge.textContent = String(unreadCount);
+      if (unreadCount > 0) badge.classList.remove("hidden");
+      else badge.classList.add("hidden");
+    }
+
+    if (notificationsCache.length === 0) {
+      listEl.innerHTML = `<div class="sys-card p-6 text-center text-xs text-slate-400">No geofence alerts or system notifications recorded yet.</div>`;
+      return;
+    }
+
+    listEl.innerHTML = notificationsCache
+      .map((n) => {
+        const isUnread = !n.is_read;
+        const isEnter = /enter/i.test(n.event_type || "");
+        return `
+        <div class="sys-card p-3.5 flex flex-wrap items-center justify-between gap-3 ${
+          isUnread ? "border-cyan-500/45" : "opacity-80"
+        }">
+          <div class="space-y-1 min-w-0">
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded text-[10px] font-bold ${
+                isEnter ? "bg-emerald-500/20 text-emerald-300" : "bg-amber-500/20 text-amber-300"
+              }">${esc(n.event_type || "ALERT")}</span>
+              <span class="text-xs font-bold text-white">${esc(n.zone_name || "Geofence Zone")}</span>
+              ${isUnread ? '<span class="w-2 h-2 rounded-full bg-cyan-400" title="Unread"></span>' : ""}
+            </div>
+            <p class="text-[11px] font-mono text-slate-400">
+              Device: ${esc(n.device_id || "Unknown")} • ${formatBD(new Date(n.created_at).getTime())}
+              ${n.latitude ? ` • (${Number(n.latitude).toFixed(5)}, ${Number(n.longitude).toFixed(5)})` : ""}
+            </p>
+          </div>
+          <div class="flex items-center gap-1.5">
+            ${
+              n.latitude
+                ? `<a href="https://www.google.com/maps?q=${n.latitude},${n.longitude}" target="_blank" class="sys-btn py-1 px-2 text-[11px]">Map</a>`
+                : ""
+            }
+            ${
+              isUnread
+                ? `<button type="button" data-notif-read="${n.id}" class="sys-btn py-1 px-2 text-[11px]">Mark Read</button>`
+                : ""
+            }
+            <button type="button" data-notif-del="${n.id}" class="sys-btn py-1 px-2 text-[11px] text-rose-400 border-rose-500/35">Delete</button>
+          </div>
+        </div>`;
+      })
+      .join("");
+
+    listEl.onclick = async (e) => {
+      const readBtn = e.target.closest("button[data-notif-read]");
+      if (readBtn) {
+        await sb.from("geofence_alerts").update({ is_read: true }).eq("id", readBtn.dataset.notifRead);
+        sysToast("Marked as read");
+        loadNotificationsModule();
+        return;
+      }
+      const delBtn = e.target.closest("button[data-notif-del]");
+      if (delBtn) {
+        if (!confirm("Delete this notification permanently?")) return;
+        const { error: delErr } = await sb.from("geofence_alerts").delete().eq("id", delBtn.dataset.notifDel);
+        if (delErr) sysToast("Delete failed: " + delErr.message, true);
+        else sysToast("Notification deleted");
+        loadNotificationsModule();
+      }
+    };
+  }
+
+  // =========================================================================
+  // 3. SETTINGS MODULE (PERSISTENT CONFIGURATION + VALIDATION)
+  // =========================================================================
+  async function loadSettingsModule() {
+    const container = findTabContainer("tab-settings", /^Settings$/i);
+    if (!container || !sb || document.getElementById("settings-pro-root")) return;
+
+    const { data: sessionData } = await sb.auth.getSession();
+    if (sessionData?.session?.user?.email) {
+      currentAdminEmail = sessionData.session.user.email;
+    }
+
+    container.innerHTML = `
+      <div id="settings-pro-root" class="max-w-3xl space-y-4">
+        <div class="border-b border-slate-800 pb-3">
+          <h2 class="text-base font-bold text-white">System Configuration & Telemetry Rules</h2>
+          <p class="text-xs text-slate-400">Configure dashboard polling intervals, offline detection thresholds, and stay-time parameters.</p>
+        </div>
+
+        <form id="orbit-settings-form" class="sys-card p-5 space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1">Dashboard Auto-Refresh (Seconds)</label>
+              <input type="number" id="set-refresh-sec" min="10" max="300" value="30" required class="sys-input" />
+              <span class="text-[10px] text-slate-500">Allowed range: 10s – 300s</span>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1">Device Offline Threshold (Minutes)</label>
+              <input type="number" id="set-offline-min" min="2" max="120" value="10" required class="sys-input" />
+              <span class="text-[10px] text-slate-500">Marks device offline after inactivity</span>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1">Stationary Stop Radius (Meters)</label>
+              <input type="number" id="set-stop-radius" min="10" max="200" value="30" required class="sys-input" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1">Minimum Stop Duration (Minutes)</label>
+              <input type="number" id="set-stop-min" min="5" max="120" value="10" required class="sys-input" />
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between pt-2 border-t border-slate-800">
+            <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+              <input type="checkbox" id="set-sound-alerts" checked />
+              Enable audible chime on new Geofence Entry/Exit alerts
+            </label>
+            <button type="submit" id="set-save-btn" class="sys-btn sys-btn-primary">Save Configuration</button>
+          </div>
+        </form>
+      </div>
+    `;
+
+    // Load saved settings from Supabase
+    const { data: saved } = await sb
+      .from("crm_settings")
+      .select("*")
+      .eq("admin_email", currentAdminEmail)
+      .maybeSingle();
+
+    if (saved) {
+      document.getElementById("set-refresh-sec").value = saved.auto_refresh_sec ?? 30;
+      document.getElementById("set-offline-min").value = saved.offline_threshold_min ?? 10;
+      document.getElementById("set-stop-radius").value = saved.stop_radius_m ?? 30;
+      document.getElementById("set-stop-min").value = saved.stop_min_duration_min ?? 10;
+      document.getElementById("set-sound-alerts").checked = saved.sound_alerts !== false;
+    }
+
+    document.getElementById("orbit-settings-form").onsubmit = async (e) => {
+      e.preventDefault();
+      const refreshSec = Number(document.getElementById("set-refresh-sec").value);
+      const offlineMin = Number(document.getElementById("set-offline-min").value);
+      const stopRadius = Number(document.getElementById("set-stop-radius").value);
+      const stopMin = Number(document.getElementById("set-stop-min").value);
+      const soundAlerts = document.getElementById("set-sound-alerts").checked;
+
+      if (refreshSec < 10 || offlineMin < 2 || stopRadius < 10 || stopMin < 5) {
+        sysToast("Please enter valid threshold values", true);
+        return;
+      }
+
+      const btn = document.getElementById("set-save-btn");
+      btn.disabled = true;
+
+      const { error } = await sb.from("crm_settings").upsert(
+        {
+          admin_email: currentAdminEmail,
+          auto_refresh_sec: refreshSec,
+          offline_threshold_min: offlineMin,
+          stop_radius_m: stopRadius,
+          stop_min_duration_min: stopMin,
+          sound_alerts: soundAlerts,
+          updated_at: new Date().toISOString()
+        },
+        { onConflict: "admin_email" }
+      );
+
+      btn.disabled = false;
+      if (error) {
+        sysToast("Save failed (Run SQL schema first): " + error.message, true);
+      } else {
+        sysToast("System settings saved successfully");
+      }
+    };
+  }
+
+  // =========================================================================
+  // 4. ADMIN PROFILE MODULE (PROFILE UPDATE, AUTH STATUS & PASSWORD CHANGE)
+  // =========================================================================
+  async function loadAdminProfileModule() {
+    const container = findTabContainer("tab-profile", /^Admin Profile$/i);
+    if (!container || !sb || document.getElementById("profile-pro-root")) return;
+
+    const { data: sessionData } = await sb.auth.getSession();
+    const user = sessionData?.session?.user;
+    if (user?.email) currentAdminEmail = user.email;
+
+    container.innerHTML = `
+      <div id="profile-pro-root" class="max-w-3xl space-y-4">
+        <div class="border-b border-slate-800 pb-3">
+          <h2 class="text-base font-bold text-white">Admin Profile & Security</h2>
+          <p class="text-xs text-slate-400">Manage administrator identity, session security, and authentication credentials.</p>
+        </div>
+
+        <div class="sys-card p-5 flex flex-wrap items-center justify-between gap-4">
+          <div class="space-y-1">
+            <span class="text-[11px] font-mono text-emerald-400">AUTHENTICATED SESSION ACTIVE</span>
+            <h3 class="text-sm font-bold text-white" id="prof-email-label">${esc(currentAdminEmail)}</h3>
+            <p class="text-xs text-slate-400">Role: Authorized Super Admin • Auto-Lock: 5 Minutes Idle</p>
+          </div>
+          <button type="button" id="prof-logout-btn" class="sys-btn text-rose-400 border-rose-500/40">Sign Out Session</button>
+        </div>
+
+        <form id="orbit-profile-form" class="sys-card p-5 space-y-4">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-cyan-300">Profile Information</h4>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">Display Name</label>
+              <input type="text" id="prof-display-name" value="Razin Howlader" required class="sys-input" />
+            </div>
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">Organization / Unit</label>
+              <input type="text" id="prof-org-name" value="ORBIT Intelligence" required class="sys-input" />
+            </div>
+          </div>
+          <button type="submit" class="sys-btn sys-btn-primary">Update Profile</button>
+        </form>
+
+        <form id="orbit-password-form" class="sys-card p-5 space-y-4">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-amber-300">Change Account Password</h4>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">New Password (min 8 chars)</label>
+              <input type="password" id="prof-new-pass" minlength="8" required placeholder="••••••••" class="sys-input" />
+            </div>
+            <div>
+              <label class="block text-xs text-slate-400 mb-1">Confirm New Password</label>
+              <input type="password" id="prof-confirm-pass" minlength="8" required placeholder="••••••••" class="sys-input" />
+            </div>
+          </div>
+          <button type="submit" class="sys-btn">Update Password</button>
+        </form>
+      </div>
+    `;
+
+    const { data: profData } = await sb
+      .from("crm_settings")
+      .select("display_name, organization")
+      .eq("admin_email", currentAdminEmail)
+      .maybeSingle();
+
+    if (profData) {
+      if (profData.display_name) document.getElementById("prof-display-name").value = profData.display_name;
+      if (profData.organization) document.getElementById("prof-org-name").value = profData.organization;
+    }
+
+    document.getElementById("prof-logout-btn").onclick = async () => {
+      await sb.auth.signOut();
+      location.reload();
+    };
+
+    document.getElementById("orbit-profile-form").onsubmit = async (e) => {
+      e.preventDefault();
+      const displayName = document.getElementById("prof-display-name").value.trim();
+      const orgName = document.getElementById("prof-org-name").value.trim();
+      const { error } = await sb.from("crm_settings").upsert(
+        {
+          admin_email: currentAdminEmail,
+          display_name: displayName,
+          organization: orgName,
+          updated_at: new Date().toISOString()
+        },
+        { onConflict: "admin_email" }
+      );
+      if (error) sysToast("Profile update failed: " + error.message, true);
+      else sysToast("Admin profile updated");
+    };
+
+    document.getElementById("orbit-password-form").onsubmit = async (e) => {
+      e.preventDefault();
+      const p1 = document.getElementById("prof-new-pass").value;
+      const p2 = document.getElementById("prof-confirm-pass").value;
+      if (p1 !== p2) {
+        sysToast("Passwords do not match", true);
+        return;
+      }
+      const { error } = await sb.auth.updateUser({ password: p1 });
+      if (error) sysToast("Password update error: " + error.message, true);
+      else {
+        document.getElementById("prof-new-pass").value = "";
+        document.getElementById("prof-confirm-pass").value = "";
+        sysToast("Password changed successfully");
+      }
+    };
+  }
+
+  // =========================================================================
+  // 5. GLOBAL LEAFLET MAP RESIZE OBSERVER (FIXES TAB SWITCH & BLANK TILES)
+  // =========================================================================
+  function fixAllLeafletMapsOnTabClick() {
+    document.addEventListener("click", (e) => {
+      if (e.target.closest("aside button, nav button")) {
+        setTimeout(() => {
+          window.dispatchEvent(new Event("resize"));
+          loadNotificationsModule();
+          loadSettingsModule();
+          loadAdminProfileModule();
+        }, 160);
+      }
+    });
+  }
+
+  function bootstrapSystemAuditFixes() {
+    bindGlobalHeaderControls();
+    loadNotificationsModule();
+    loadSettingsModule();
+    loadAdminProfileModule();
+  }
+
+  fixAllLeafletMapsOnTabClick();
+  window.addEventListener("load", () => setTimeout(bootstrapSystemAuditFixes, 800));
+  const sysObs = new MutationObserver(() => bootstrapSystemAuditFixes());
+  sysObs.observe(document.body, { childList: true, subtree: true });
+})();
+</script>
 </body>
 </html>

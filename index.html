@@ -1278,5 +1278,1086 @@
   observer.observe(document.body, { childList: true, subtree: true });
 })();
 </script>
+  <style>
+  .va-card {
+    background: linear-gradient(155deg, rgba(11, 21, 38, 0.94), rgba(6, 12, 24, 0.98));
+    border: 1px solid rgba(34, 211, 238, 0.2);
+    transition: all 0.2s ease;
+  }
+  .va-card:hover {
+    border-color: rgba(34, 211, 238, 0.45);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  }
+  .va-input {
+    background: #060D1A;
+    border: 1px solid rgba(51, 65, 85, 0.85);
+    color: #F1F5F9;
+    border-radius: 0.65rem;
+    padding: 0.45rem 0.7rem;
+    font-size: 0.75rem;
+    outline: none;
+  }
+  .va-input:focus {
+    border-color: #22D3EE;
+  }
+  .va-btn {
+    border-radius: 0.65rem;
+    padding: 0.42rem 0.75rem;
+    font-size: 0.72rem;
+    font-weight: 600;
+    transition: all 0.18s ease;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+  }
+  .va-skeleton {
+    background: linear-gradient(90deg, #0f172a 25%, #1e293b 50%, #0f172a 75%);
+    background-size: 200% 100%;
+    animation: vaShimmer 1.4s infinite;
+  }
+  @keyframes vaShimmer {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+  }
+  @media print {
+    body * { visibility: hidden; }
+    #va-pro-root, #va-pro-root * { visibility: visible; }
+    #va-pro-root { position: absolute; left: 0; top: 0; width: 100%; background: #fff !important; color: #000 !important; }
+  }
+</style>
+
+<script>
+(function () {
+  const SB_URL = "https://kmpmwsqljcnbuuttuide.supabase.co";
+  const SB_KEY = "sb_publishable_0-6LGSWXEdOckKggatevKg_nBrBsEs3";
+  const CATEGORIES = ["Home", "Office", "School", "Hospital", "Restaurant", "Shopping", "Other"];
+
+  let vaClient = null;
+  let vaUserEmail = "razinhowlader272@gmail.com";
+  let vaRawLocations = [];
+  let vaPlacesMap = new Map();
+  let vaIgnoredSet = new Set();
+  let vaAllStops = [];
+  let vaFilteredStops = [];
+  let vaCurrentPage = 1;
+  const VA_PAGE_SIZE = 9;
+  let vaModalMap = null;
+
+  // Filter State
+  const vaFilters = {
+    search: "",
+    preset: "ALL",
+    dateFrom: "",
+    dateTo: "",
+    minDuration: 10,
+    deviceId: "ALL",
+    category: "ALL",
+    sortBy: "NEWEST",
+    timelineDate: new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Dhaka" })
+  };
+
+  function getClient() {
+    if (!vaClient && window.supabase) {
+      vaClient = window.supabase.createClient(SB_URL, SB_KEY, {
+        auth: { persistSession: true, storage: window.sessionStorage }
+      });
+    }
+    return vaClient;
+  }
+
+  function showToast(msg, isError = false) {
+    let container = document.getElementById("va-toast-box");
+    if (!container) {
+      container = document.createElement("div");
+      container.id = "va-toast-box";
+      container.style.cssText = "position:fixed;bottom:20px;right:20px;z-index:9999;display:flex;flex-direction:column;gap:8px;";
+      document.body.appendChild(container);
+    }
+    const toast = document.createElement("div");
+    toast.style.cssText = `padding:10px 14px;border-radius:10px;font-size:12px;font-weight:600;color:#f8fafc;background:${
+      isError ? "#991b1b" : "#065f46"
+    };border:1px solid ${isError ? "#f87171" : "#34d399"};box-shadow:0 10px 25px rgba(0,0,0,0.5);`;
+    toast.textContent = msg;
+    container.appendChild(toast);
+    setTimeout(() => toast.remove(), 3200);
+  }
+
+  function haversineMeters(lat1, lon1, lat2, lon2) {
+    const R = 6371000;
+    const dLat = ((lat2 - lat1) * Math.PI) / 180;
+    const dLon = ((lon2 - lon1) * Math.PI) / 180;
+    const a =
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos((lat1 * Math.PI) / 180) *
+        Math.cos((lat2 * Math.PI) / 180) *
+        Math.sin(dLon / 2) *
+        Math.sin(dLon / 2);
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  function formatDuration(mins) {
+    if (mins < 60) return `${mins}m`;
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    return m > 0 ? `${h}h ${m}m` : `${h}h`;
+  }
+
+  function formatBDDateTime(ts) {
+    return new Date(ts).toLocaleString("en-GB", {
+      timeZone: "Asia/Dhaka",
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true
+    });
+  }
+
+  function formatBDTime(ts) {
+    return new Date(ts).toLocaleTimeString("en-US", {
+      timeZone: "Asia/Dhaka",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true
+    });
+  }
+
+  function getBDDateISO(ts) {
+    return new Date(ts).toLocaleDateString("en-CA", { timeZone: "Asia/Dhaka" });
+  }
+
+  function escapeStr(s) {
+    return String(s || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  // Find or match a saved place within 35 meters
+  function resolvePlaceMetadata(deviceId, lat, lng) {
+    const exactKey = `${lat.toFixed(4)}_${lng.toFixed(4)}`;
+    let matched = vaPlacesMap.get(`${deviceId}::${exactKey}`);
+
+    if (!matched) {
+      for (const [, place] of vaPlacesMap.entries()) {
+        if (place.device_id === deviceId && haversineMeters(lat, lng, place.latitude, place.longitude) <= 35) {
+          matched = place;
+          break;
+        }
+      }
+    }
+
+    return {
+      placeKey: matched ? matched.place_key : exactKey,
+      name: matched ? matched.custom_name : `Location (${lat.toFixed(4)}, ${lng.toFixed(4)})`,
+      category: matched ? matched.category || "Other" : "Other",
+      notes: matched ? matched.notes || "" : "",
+      isBookmarked: matched ? Boolean(matched.is_bookmarked) : false,
+      isCustomNamed: Boolean(matched)
+    };
+  }
+
+  // Detect stationary stops (>= 10 min within 30m) per device
+  function computeStopsFromRecords() {
+    const byDevice = new Map();
+    vaRawLocations.forEach((row) => {
+      if (!row.device_id || typeof row.latitude !== "number" || typeof row.longitude !== "number") return;
+      if (!byDevice.has(row.device_id)) byDevice.set(row.device_id, []);
+      byDevice.get(row.device_id).push(row);
+    });
+
+    const detected = [];
+
+    byDevice.forEach((rows, deviceId) => {
+      const sorted = [...rows].sort(
+        (a, b) => (Number(a.recorded_at) || new Date(a.created_at).getTime()) - (Number(b.recorded_at) || new Date(b.created_at).getTime())
+      );
+      if (sorted.length < 2) return;
+
+      let startPt = sorted[0];
+      let lastPt = sorted[0];
+      let clusterPts = [sorted[0]];
+
+      const finalizeCluster = () => {
+        const startTs = Number(startPt.recorded_at) || new Date(startPt.created_at).getTime();
+        const endTs = Number(lastPt.recorded_at) || new Date(lastPt.created_at).getTime();
+        const durationMin = Math.round((endTs - startTs) / 60000);
+
+        if (durationMin >= 10) {
+          const avgLat = clusterPts.reduce((acc, p) => acc + p.latitude, 0) / clusterPts.length;
+          const avgLng = clusterPts.reduce((acc, p) => acc + p.longitude, 0) / clusterPts.length;
+          const signature = `${deviceId}_${startTs}_${endTs}`;
+
+          if (!vaIgnoredSet.has(signature)) {
+            const meta = resolvePlaceMetadata(deviceId, avgLat, avgLng);
+            detected.push({
+              id: signature,
+              signature,
+              deviceId,
+              deviceName: startPt.device_name || deviceId,
+              lat: avgLat,
+              lng: avgLng,
+              arrivalTs: startTs,
+              departureTs: endTs,
+              durationMin,
+              pingCount: clusterPts.length,
+              ...meta
+            });
+          }
+        }
+      };
+
+      for (let i = 1; i < sorted.length; i++) {
+        const curr = sorted[i];
+        const dist = haversineMeters(startPt.latitude, startPt.longitude, curr.latitude, curr.longitude);
+        if (dist <= 30) {
+          lastPt = curr;
+          clusterPts.push(curr);
+        } else {
+          finalizeCluster();
+          startPt = curr;
+          lastPt = curr;
+          clusterPts = [curr];
+        }
+      }
+      finalizeCluster();
+    });
+
+    // Calculate Repeat Visit counts per placeKey
+    const placeVisitCounts = new Map();
+    detected.forEach((stop) => {
+      const k = `${stop.deviceId}::${stop.placeKey}`;
+      placeVisitCounts.set(k, (placeVisitCounts.get(k) || 0) + 1);
+    });
+
+    detected.forEach((stop) => {
+      const k = `${stop.deviceId}::${stop.placeKey}`;
+      stop.totalVisitsToPlace = placeVisitCounts.get(k) || 1;
+      stop.isRepeat = stop.totalVisitsToPlace > 1;
+    });
+
+    vaAllStops = detected;
+  }
+
+  async function logAudit(actionType, targetRef, details) {
+    const client = getClient();
+    if (!client) return;
+    try {
+      await client.from("visit_audit_logs").insert({
+        admin_email: vaUserEmail,
+        action_type: actionType,
+        target_ref: targetRef,
+        details
+      });
+    } catch (e) {}
+  }
+
+  async function savePlaceUpdate(stop, updates) {
+    const client = getClient();
+    const payload = {
+      device_id: stop.deviceId,
+      place_key: stop.placeKey,
+      custom_name: updates.custom_name !== undefined ? updates.custom_name : stop.name,
+      category: updates.category !== undefined ? updates.category : stop.category,
+      notes: updates.notes !== undefined ? updates.notes : stop.notes,
+      is_bookmarked: updates.is_bookmarked !== undefined ? updates.is_bookmarked : stop.isBookmarked,
+      latitude: stop.lat,
+      longitude: stop.lng,
+      updated_at: new Date().toISOString()
+    };
+
+    vaPlacesMap.set(`${stop.deviceId}::${stop.placeKey}`, payload);
+    localStorage.setItem("orbit_va_places_backup", JSON.stringify(Array.from(vaPlacesMap.entries())));
+
+    if (client) {
+      const { error } = await client.from("visit_places").upsert(payload, { onConflict: "device_id,place_key" });
+      if (error) {
+        showToast("Saved locally (Run SQL schema for cloud sync)", true);
+      } else {
+        await logAudit("UPDATE_PLACE", stop.placeKey, JSON.stringify(updates));
+        showToast("Place intelligence updated");
+      }
+    }
+    computeStopsFromRecords();
+    applyFiltersAndRender();
+  }
+
+  async function ignoreStopRecord(stop) {
+    if (!confirm(`Ignore this stop at "${stop.name}" (${formatDuration(stop.durationMin)})? It will be hidden from analytics.`)) {
+      return;
+    }
+    vaIgnoredSet.add(stop.signature);
+    localStorage.setItem("orbit_va_ignored_backup", JSON.stringify(Array.from(vaIgnoredSet)));
+
+    const client = getClient();
+    if (client) {
+      await client.from("ignored_stops").upsert(
+        { device_id: stop.deviceId, stop_signature: stop.signature },
+        { onConflict: "device_id,stop_signature" }
+      );
+      await logAudit("IGNORE_STOP", stop.signature, stop.name);
+    }
+
+    showToast("Stop ignored and removed from view");
+    computeStopsFromRecords();
+    applyFiltersAndRender();
+  }
+
+  async function loadVisitAnalyticsData() {
+    renderSkeletons();
+    const client = getClient();
+    if (!client) return;
+
+    try {
+      const { data: sessionData } = await client.auth.getSession();
+      if (sessionData?.session?.user?.email) {
+        vaUserEmail = sessionData.session.user.email;
+      }
+
+      // Restore local backups first
+      try {
+        const localPlaces = JSON.parse(localStorage.getItem("orbit_va_places_backup") || "[]");
+        vaPlacesMap = new Map(localPlaces);
+        const localIgnored = JSON.parse(localStorage.getItem("orbit_va_ignored_backup") || "[]");
+        vaIgnoredSet = new Set(localIgnored);
+      } catch (e) {}
+
+      const [locRes, placeRes, ignRes] = await Promise.all([
+        client.from("device_locations").select("*").order("recorded_at", { ascending: false }).limit(1000),
+        client.from("visit_places").select("*"),
+        client.from("ignored_stops").select("*")
+      ]);
+
+      if (locRes.data) vaRawLocations = locRes.data;
+      if (placeRes.data) {
+        placeRes.data.forEach((p) => vaPlacesMap.set(`${p.device_id}::${p.place_key}`, p));
+      }
+      if (ignRes.data) {
+        ignRes.data.forEach((i) => vaIgnoredSet.add(i.stop_signature));
+      }
+
+      // Sync with header device selector if selected
+      const headerSelect = document.querySelector("header select");
+      if (headerSelect && headerSelect.value && headerSelect.value !== "ALL") {
+        vaFilters.deviceId = headerSelect.value;
+      }
+
+      computeStopsFromRecords();
+      populateDeviceFilterDropdown();
+      applyFiltersAndRender();
+    } catch (err) {
+      showToast("Failed to load Visit Analytics: " + err.message, true);
+    }
+  }
+
+  function populateDeviceFilterDropdown() {
+    const sel = document.getElementById("va-filter-device");
+    if (!sel) return;
+    const devices = new Map();
+    vaRawLocations.forEach((r) => {
+      if (r.device_id && !devices.has(r.device_id)) {
+        devices.set(r.device_id, r.device_name || r.device_id);
+      }
+    });
+    const current = vaFilters.deviceId;
+    sel.innerHTML = `<option value="ALL">All Devices (${devices.size})</option>`;
+    devices.forEach((name, id) => {
+      const opt = document.createElement("option");
+      opt.value = id;
+      opt.textContent = `${name} (${id})`;
+      sel.appendChild(opt);
+    });
+    if (current === "ALL" || devices.has(current)) sel.value = current;
+  }
+
+  function applyFiltersAndRender() {
+    const now = new Date();
+    const todayISO = getBDDateISO(now.getTime());
+    const yesterdayISO = getBDDateISO(now.getTime() - 86400000);
+
+    vaFilteredStops = vaAllStops.filter((s) => {
+      if (vaFilters.deviceId !== "ALL" && s.deviceId !== vaFilters.deviceId) return false;
+      if (vaFilters.category !== "ALL" && s.category !== vaFilters.category) return false;
+      if (s.durationMin < Number(vaFilters.minDuration || 10)) return false;
+
+      if (vaFilters.search) {
+        const q = vaFilters.search.toLowerCase();
+        const coordStr = `${s.lat.toFixed(5)}, ${s.lng.toFixed(5)}`;
+        if (
+          !s.name.toLowerCase().includes(q) &&
+          !coordStr.includes(q) &&
+          !s.notes.toLowerCase().includes(q) &&
+          !s.category.toLowerCase().includes(q)
+        ) {
+          return false;
+        }
+      }
+
+      const stopDateISO = getBDDateISO(s.arrivalTs);
+      if (vaFilters.preset === "TODAY" && stopDateISO !== todayISO) return false;
+      if (vaFilters.preset === "YESTERDAY" && stopDateISO !== yesterdayISO) return false;
+      if (vaFilters.preset === "7D" && now.getTime() - s.arrivalTs > 7 * 86400000) return false;
+      if (vaFilters.preset === "30D" && now.getTime() - s.arrivalTs > 30 * 86400000) return false;
+      if (vaFilters.preset === "CUSTOM") {
+        if (vaFilters.dateFrom && stopDateISO < vaFilters.dateFrom) return false;
+        if (vaFilters.dateTo && stopDateISO > vaFilters.dateTo) return false;
+      }
+
+      return true;
+    });
+
+    // Sort
+    vaFilteredStops.sort((a, b) => {
+      if (vaFilters.sortBy === "OLDEST") return a.arrivalTs - b.arrivalTs;
+      if (vaFilters.sortBy === "LONGEST") return b.durationMin - a.durationMin;
+      return b.arrivalTs - a.arrivalTs; // NEWEST
+    });
+
+    renderSummaryKPIs();
+    renderSmartVisitCards();
+    renderDailyTimeline();
+    renderSavedPlacesIntelligence();
+  }
+
+  function renderSummaryKPIs() {
+    const totalStops = vaFilteredStops.length;
+    const totalMinutes = vaFilteredStops.reduce((acc, s) => acc + s.durationMin, 0);
+    const uniqueKeys = new Set(vaFilteredStops.map((s) => `${s.deviceId}::${s.placeKey}`));
+    const repeatStops = vaFilteredStops.filter((s) => s.isRepeat).length;
+
+    const elTotal = document.getElementById("va-kpi-stops");
+    const elDur = document.getElementById("va-kpi-duration");
+    const elUnique = document.getElementById("va-kpi-unique");
+    const elRepeat = document.getElementById("va-kpi-repeat");
+
+    if (elTotal) elTotal.textContent = totalStops;
+    if (elDur) elDur.textContent = formatDuration(totalMinutes);
+    if (elUnique) elUnique.textContent = uniqueKeys.size;
+    if (elRepeat) elRepeat.textContent = repeatStops;
+  }
+
+  function renderSkeletons() {
+    const grid = document.getElementById("va-cards-grid");
+    if (!grid) return;
+    grid.innerHTML = Array(3)
+      .fill(0)
+      .map(
+        () => `
+        <div class="va-card rounded-2xl p-4 space-y-3">
+          <div class="h-4 w-2/3 rounded va-skeleton"></div>
+          <div class="h-3 w-1/2 rounded va-skeleton"></div>
+          <div class="h-12 w-full rounded va-skeleton"></div>
+        </div>`
+      )
+      .join("");
+  }
+
+  function renderSmartVisitCards() {
+    const grid = document.getElementById("va-cards-grid");
+    const pagEl = document.getElementById("va-pagination");
+    if (!grid) return;
+
+    if (vaFilteredStops.length === 0) {
+      grid.innerHTML = `
+        <div class="col-span-full va-card rounded-2xl p-8 text-center space-y-2">
+          <i class="fa-solid fa-location-crosshairs text-2xl text-cyan-400"></i>
+          <h4 class="text-sm font-bold text-white">No Stationary Visits Found</h4>
+          <p class="text-xs text-slate-400 max-w-md mx-auto">No stops matching the selected filters (30m radius for 10+ minutes) were detected in the telemetry records.</p>
+        </div>`;
+      if (pagEl) pagEl.innerHTML = "";
+      return;
+    }
+
+    const totalPages = Math.ceil(vaFilteredStops.length / VA_PAGE_SIZE);
+    if (vaCurrentPage > totalPages) vaCurrentPage = 1;
+    const startIdx = (vaCurrentPage - 1) * VA_PAGE_SIZE;
+    const pageItems = vaFilteredStops.slice(startIdx, startIdx + VA_PAGE_SIZE);
+
+    grid.innerHTML = pageItems
+      .map((s) => {
+        const catOptions = CATEGORIES.map(
+          (c) => `<option value="${c}" ${s.category === c ? "selected" : ""}>${c}</option>`
+        ).join("");
+
+        return `
+        <div class="va-card rounded-2xl p-4 flex flex-col justify-between space-y-3">
+          <div class="space-y-2">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <h4 class="text-sm font-bold text-white truncate" title="${escapeStr(s.name)}">${escapeStr(s.name)}</h4>
+                  ${s.isBookmarked ? '<i class="fa-solid fa-bookmark text-amber-400 text-xs" title="Bookmarked"></i>' : ""}
+                </div>
+                <p class="text-[11px] font-mono text-slate-400">${s.lat.toFixed(5)}, ${s.lng.toFixed(5)} • ${escapeStr(s.deviceName)}</p>
+              </div>
+              <span class="shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                s.isRepeat
+                  ? "bg-purple-500/20 border border-purple-400/40 text-purple-300"
+                  : "bg-cyan-500/15 border border-cyan-400/35 text-cyan-300"
+              }">
+                ${s.isRepeat ? `Repeat (${s.totalVisitsToPlace}x)` : "First Visit"}
+              </span>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 rounded-xl bg-[#050B16] border border-slate-800/90 p-2.5 text-[11px]">
+              <div>
+                <span class="block text-[10px] text-slate-500">Arrival</span>
+                <span class="font-mono font-semibold text-slate-200">${formatBDTime(s.arrivalTs)}</span>
+              </div>
+              <div>
+                <span class="block text-[10px] text-slate-500">Departure</span>
+                <span class="font-mono font-semibold text-slate-200">${formatBDTime(s.departureTs)}</span>
+              </div>
+              <div>
+                <span class="block text-[10px] text-slate-500">Duration</span>
+                <span class="font-mono font-bold text-amber-300">${formatDuration(s.durationMin)}</span>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 text-[11px]">
+              <span class="text-slate-400">${getBDDateISO(s.arrivalTs)}</span>
+              <select data-stop-id="${s.id}" class="va-cat-select va-input py-1 px-2 text-[11px] text-cyan-300">
+                ${catOptions}
+              </select>
+            </div>
+
+            ${s.notes ? `<p class="text-[11px] text-slate-300 bg-slate-900/80 border border-slate-800 rounded-lg px-2.5 py-1.5 truncate"><i class="fa-regular fa-note-sticky text-cyan-400 mr-1"></i>${escapeStr(s.notes)}</p>` : ""}
+          </div>
+
+          <div class="pt-2 border-t border-slate-800/80 flex flex-wrap items-center gap-1.5">
+            <button type="button" data-action="details" data-stop-id="${s.id}" class="va-btn bg-cyan-500/20 border border-cyan-400/40 text-cyan-300 hover:bg-cyan-500 hover:text-slate-950">
+              <i class="fa-solid fa-expand"></i> Details
+            </button>
+            <a href="https://www.google.com/maps?q=${s.lat},${s.lng}" target="_blank" class="va-btn bg-slate-800 border border-slate-700 text-slate-200 hover:border-cyan-400">
+              <i class="fa-solid fa-map-location-dot"></i> Map
+            </a>
+            <button type="button" data-action="rename" data-stop-id="${s.id}" title="Edit Place Name" class="va-btn bg-slate-900 border border-slate-700 text-slate-300 hover:text-white">
+              <i class="fa-solid fa-pen"></i>
+            </button>
+            <button type="button" data-action="note" data-stop-id="${s.id}" title="Add Notes" class="va-btn bg-slate-900 border border-slate-700 text-slate-300 hover:text-white">
+              <i class="fa-regular fa-comment-dots"></i>
+            </button>
+            <button type="button" data-action="bookmark" data-stop-id="${s.id}" title="Bookmark Location" class="va-btn bg-slate-900 border border-slate-700 ${
+              s.isBookmarked ? "text-amber-400 border-amber-400/50" : "text-slate-300"
+            }">
+              <i class="fa-solid fa-bookmark"></i>
+            </button>
+            <button type="button" data-action="ignore" data-stop-id="${s.id}" title="Ignore Incorrect Stop" class="va-btn bg-rose-500/10 border border-rose-500/30 text-rose-400 hover:bg-rose-500 hover:text-white ml-auto">
+              <i class="fa-solid fa-eye-slash"></i>
+            </button>
+          </div>
+        </div>`;
+      })
+      .join("");
+
+    if (pagEl) {
+      pagEl.innerHTML =
+        totalPages > 1
+          ? `<div class="flex items-center justify-between text-xs text-slate-400 pt-2">
+              <span>Showing ${startIdx + 1}–${Math.min(startIdx + VA_PAGE_SIZE, vaFilteredStops.length)} of ${vaFilteredStops.length} visits</span>
+              <div class="flex gap-1.5">
+                <button type="button" id="va-prev-page" ${vaCurrentPage === 1 ? "disabled" : ""} class="va-btn bg-slate-900 border border-slate-700 text-slate-200 disabled:opacity-40">Prev</button>
+                <span class="px-2 py-1 font-mono text-cyan-300">${vaCurrentPage} / ${totalPages}</span>
+                <button type="button" id="va-next-page" ${vaCurrentPage === totalPages ? "disabled" : ""} class="va-btn bg-slate-900 border border-slate-700 text-slate-200 disabled:opacity-40">Next</button>
+              </div>
+            </div>`
+          : "";
+    }
+  }
+
+  function renderDailyTimeline() {
+    const container = document.getElementById("va-timeline-list");
+    if (!container) return;
+
+    const dayStops = vaAllStops
+      .filter((s) => {
+        if (vaFilters.deviceId !== "ALL" && s.deviceId !== vaFilters.deviceId) return false;
+        return getBDDateISO(s.arrivalTs) === vaFilters.timelineDate;
+      })
+      .sort((a, b) => a.arrivalTs - b.arrivalTs);
+
+    if (dayStops.length === 0) {
+      container.innerHTML = `<p class="text-xs text-slate-500 py-3">No stationary stops recorded on ${vaFilters.timelineDate}.</p>`;
+      return;
+    }
+
+    container.innerHTML = dayStops
+      .map(
+        (s) => `
+        <div class="relative pl-5 pb-4 border-l-2 border-cyan-500/40 last:pb-0">
+          <span class="absolute -left-[7px] top-1 w-3 h-3 rounded-full bg-cyan-400 border-2 border-[#060B14]"></span>
+          <div class="flex flex-wrap items-center justify-between gap-2 bg-[#060E1C] border border-slate-800 rounded-xl p-2.5">
+            <div>
+              <p class="text-xs font-bold text-white">${escapeStr(s.name)} <span class="text-[10px] font-normal text-cyan-300">[${escapeStr(s.category)}]</span></p>
+              <p class="text-[11px] font-mono text-slate-400">${formatBDTime(s.arrivalTs)} – ${formatBDTime(s.departureTs)} • ${s.lat.toFixed(5)}, ${s.lng.toFixed(5)}</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="rounded bg-amber-500/15 border border-amber-500/35 px-2 py-0.5 text-[11px] font-mono font-bold text-amber-300">${formatDuration(s.durationMin)}</span>
+              <a href="https://www.google.com/maps?q=${s.lat},${s.lng}" target="_blank" class="text-xs text-cyan-400 hover:underline">Map</a>
+            </div>
+          </div>
+        </div>`
+      )
+      .join("");
+  }
+
+  function renderSavedPlacesIntelligence() {
+    const container = document.getElementById("va-saved-places-list");
+    if (!container) return;
+
+    const placeAgg = new Map();
+    vaAllStops.forEach((s) => {
+      if (vaFilters.deviceId !== "ALL" && s.deviceId !== vaFilters.deviceId) return;
+      const key = `${s.deviceId}::${s.placeKey}`;
+      if (!placeAgg.has(key)) {
+        placeAgg.set(key, {
+          name: s.name,
+          category: s.category,
+          isBookmarked: s.isBookmarked,
+          isCustomNamed: s.isCustomNamed,
+          lat: s.lat,
+          lng: s.lng,
+          visits: 0,
+          totalMinutes: 0
+        });
+      }
+      const item = placeAgg.get(key);
+      item.visits += 1;
+      item.totalMinutes += s.durationMin;
+    });
+
+    const ranked = Array.from(placeAgg.values())
+      .filter((p) => p.isCustomNamed || p.isBookmarked || p.visits >= 2)
+      .sort((a, b) => b.totalMinutes - a.totalMinutes);
+
+    if (ranked.length === 0) {
+      container.innerHTML = `<p class="text-xs text-slate-500 py-3">Assign custom names or bookmark places on visit cards to build location intelligence.</p>`;
+      return;
+    }
+
+    container.innerHTML = ranked
+      .slice(0, 12)
+      .map(
+        (p) => `
+        <div class="flex items-center justify-between gap-2 rounded-xl bg-[#060E1C] border border-slate-800 p-2.5 text-xs">
+          <div class="min-w-0">
+            <p class="font-bold text-white truncate">${escapeStr(p.name)} <span class="text-[10px] text-cyan-400 font-normal">(${escapeStr(p.category)})</span></p>
+            <p class="text-[10px] font-mono text-slate-400">${p.lat.toFixed(4)}, ${p.lng.toFixed(4)}</p>
+          </div>
+          <div class="text-right shrink-0">
+            <span class="block font-mono font-bold text-emerald-400">${formatDuration(p.totalMinutes)}</span>
+            <span class="text-[10px] text-slate-400">${p.visits} visits</span>
+          </div>
+        </div>`
+      )
+      .join("");
+  }
+
+  function openVisitDetailsModal(stop) {
+    let modal = document.getElementById("va-details-modal");
+    if (!modal) {
+      modal = document.createElement("div");
+      modal.id = "va-details-modal";
+      modal.className = "fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4";
+      document.body.appendChild(modal);
+    }
+
+    const previousVisits = vaAllStops
+      .filter((s) => s.deviceId === stop.deviceId && s.placeKey === stop.placeKey)
+      .sort((a, b) => b.arrivalTs - a.arrivalTs);
+
+    const catOptions = CATEGORIES.map(
+      (c) => `<option value="${c}" ${stop.category === c ? "selected" : ""}>${c}</option>`
+    ).join("");
+
+    modal.classList.remove("hidden");
+    modal.innerHTML = `
+      <div class="w-full max-w-2xl rounded-2xl va-card border border-cyan-500/40 p-5 max-h-[90vh] overflow-y-auto space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+          <div>
+            <h3 class="text-base font-bold text-white">${escapeStr(stop.name)}</h3>
+            <p class="text-xs font-mono text-cyan-400">${stop.lat.toFixed(6)}, ${stop.lng.toFixed(6)} • Device: ${escapeStr(stop.deviceName)}</p>
+          </div>
+          <button type="button" id="va-modal-close" class="rounded-lg bg-slate-800 px-3 py-1.5 text-xs text-slate-300 hover:text-white">Close</button>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+          <div class="rounded-xl bg-[#050B16] border border-slate-800 p-2.5">
+            <span class="text-[10px] text-slate-400 block">Arrival</span>
+            <span class="font-mono font-semibold text-white">${formatBDDateTime(stop.arrivalTs)}</span>
+          </div>
+          <div class="rounded-xl bg-[#050B16] border border-slate-800 p-2.5">
+            <span class="text-[10px] text-slate-400 block">Departure</span>
+            <span class="font-mono font-semibold text-white">${formatBDDateTime(stop.departureTs)}</span>
+          </div>
+          <div class="rounded-xl bg-[#050B16] border border-slate-800 p-2.5">
+            <span class="text-[10px] text-slate-400 block">Total Stay</span>
+            <span class="font-mono font-bold text-amber-300">${formatDuration(stop.durationMin)}</span>
+          </div>
+          <div class="rounded-xl bg-[#050B16] border border-slate-800 p-2.5">
+            <span class="text-[10px] text-slate-400 block">Visit Frequency</span>
+            <span class="font-mono font-bold text-purple-300">${previousVisits.length} total visits</span>
+          </div>
+        </div>
+
+        <div id="va-modal-map" class="w-full h-52 rounded-xl overflow-hidden border border-slate-700 z-10"></div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">Custom Place Name</label>
+            <input type="text" id="va-modal-name" value="${escapeStr(stop.name)}" class="va-input w-full" />
+          </div>
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">Place Category</label>
+            <select id="va-modal-cat" class="va-input w-full">${catOptions}</select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-[11px] text-slate-400 mb-1">Personal Investigation / Visit Notes</label>
+          <textarea id="va-modal-notes" rows="2" class="va-input w-full" placeholder="Add context or observations...">${escapeStr(stop.notes)}</textarea>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <div class="flex gap-2">
+            <button type="button" id="va-modal-save" class="va-btn bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-950 font-bold">Save Changes</button>
+            <a href="https://www.google.com/maps?q=${stop.lat},${stop.lng}" target="_blank" class="va-btn bg-slate-800 border border-slate-700 text-cyan-300">Open Google Maps</a>
+          </div>
+          <button type="button" id="va-modal-export-single" class="va-btn bg-slate-900 border border-slate-700 text-slate-300">Export Visit CSV</button>
+        </div>
+
+        <div class="border-t border-slate-800 pt-3">
+          <h4 class="text-xs font-bold text-slate-300 mb-2">Previous Visits to This Location (${previousVisits.length})</h4>
+          <div class="max-h-32 overflow-y-auto space-y-1.5 text-xs">
+            ${previousVisits
+              .map(
+                (v) => `
+                <div class="flex justify-between rounded-lg bg-[#050B16] px-3 py-1.5 border border-slate-800/80 font-mono text-[11px]">
+                  <span>${formatBDDateTime(v.arrivalTs)} – ${formatBDTime(v.departureTs)}</span>
+                  <span class="text-amber-300 font-bold">${formatDuration(v.durationMin)}</span>
+                </div>`
+              )
+              .join("")}
+          </div>
+        </div>
+      </div>
+    `;
+
+    document.getElementById("va-modal-close").onclick = () => modal.classList.add("hidden");
+    document.getElementById("va-modal-save").onclick = async () => {
+      const newName = document.getElementById("va-modal-name").value.trim() || stop.name;
+      const newCat = document.getElementById("va-modal-cat").value;
+      const newNotes = document.getElementById("va-modal-notes").value.trim();
+      await savePlaceUpdate(stop, { custom_name: newName, category: newCat, notes: newNotes });
+      modal.classList.add("hidden");
+    };
+    document.getElementById("va-modal-export-single").onclick = () => exportStopsCSV([stop], `Visit_${stop.placeKey}`);
+
+    setTimeout(() => {
+      if (window.L) {
+        if (vaModalMap) vaModalMap.remove();
+        vaModalMap = L.map("va-modal-map").setView([stop.lat, stop.lng], 16);
+        L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19 }).addTo(vaModalMap);
+        L.marker([stop.lat, stop.lng]).addTo(vaModalMap);
+        L.circle([stop.lat, stop.lng], { color: "#22D3EE", fillOpacity: 0.2, radius: 30 }).addTo(vaModalMap);
+      }
+    }, 100);
+  }
+
+  function exportStopsCSV(stopsList, filenamePrefix = "ORBIT_Visit_Analytics") {
+    if (!stopsList || !stopsList.length) {
+      showToast("No visit records to export", true);
+      return;
+    }
+    const headers = ["Place_Name", "Category", "Device_ID", "Arrival_BD", "Departure_BD", "Duration_Minutes", "Latitude", "Longitude", "Repeat_Visit", "Notes"];
+    const rows = stopsList.map((s) =>
+      [
+        `"${s.name.replace(/"/g, '""')}"`,
+        `"${s.category}"`,
+        `"${s.deviceId}"`,
+        `"${formatBDDateTime(s.arrivalTs)}"`,
+        `"${formatBDDateTime(s.departureTs)}"`,
+        s.durationMin,
+        s.lat.toFixed(6),
+        s.lng.toFixed(6),
+        s.isRepeat ? "Yes" : "No",
+        `"${(s.notes || "").replace(/"/g, '""')}"`
+      ].join(",")
+    );
+    const csv = "data:text/csv;charset=utf-8," + [headers.join(","), ...rows].join("\n");
+    const a = document.createElement("a");
+    a.href = encodeURI(csv);
+    a.download = `${filenamePrefix}_${Date.now()}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    showToast("CSV Report downloaded");
+  }
+
+  function exportPeriodSummary(periodType) {
+    const now = Date.now();
+    const cutoff = periodType === "DAILY" ? 86400000 : periodType === "WEEKLY" ? 7 * 86400000 : 30 * 86400000;
+    const subset = vaFilteredStops.filter((s) => now - s.arrivalTs <= cutoff);
+    exportStopsCSV(subset, `ORBIT_${periodType}_Visit_Summary`);
+  }
+
+  function buildVisitAnalyticsUI() {
+    const container = document.getElementById("tab-stops");
+    if (!container || document.getElementById("va-pro-root")) return;
+
+    container.innerHTML = `
+      <div id="va-pro-root" class="space-y-4">
+        <!-- Header & Export Controls -->
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
+          <div>
+            <h2 class="text-base font-bold text-white">Visit Analytics & Location Intelligence</h2>
+            <p class="text-xs text-slate-400">Places where the device stayed within 30 m for 10 minutes or more.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" id="va-btn-refresh" class="va-btn bg-slate-800 border border-slate-700 text-cyan-300 hover:border-cyan-400">
+              <i class="fa-solid fa-rotate"></i> Sync
+            </button>
+            <button type="button" id="va-btn-csv" class="va-btn bg-cyan-500/15 border border-cyan-400/40 text-cyan-300 hover:bg-cyan-500 hover:text-slate-950">
+              <i class="fa-solid fa-file-csv"></i> Export CSV
+            </button>
+            <button type="button" id="va-btn-print" class="va-btn bg-slate-800 border border-slate-700 text-slate-200 hover:border-cyan-400">
+              <i class="fa-solid fa-print"></i> PDF / Print
+            </button>
+            <select id="va-summary-export" class="va-input py-1.5 text-xs text-amber-300">
+              <option value="">Summary Reports...</option>
+              <option value="DAILY">Daily Summary CSV</option>
+              <option value="WEEKLY">Weekly Summary CSV</option>
+              <option value="MONTHLY">Monthly Summary CSV</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- 4 Analytics Overview Cards -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div class="va-card rounded-2xl p-3.5 flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-cyan-500/15 border border-cyan-400/30 text-cyan-400 flex items-center justify-center"><i class="fa-solid fa-location-dot"></i></div>
+            <div><p id="va-kpi-stops" class="text-xl font-mono font-bold text-white">0</p><p class="text-[11px] text-slate-400">Total Stops</p></div>
+          </div>
+          <div class="va-card rounded-2xl p-3.5 flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-400/30 text-amber-400 flex items-center justify-center"><i class="fa-solid fa-hourglass-half"></i></div>
+            <div><p id="va-kpi-duration" class="text-xl font-mono font-bold text-amber-300">0m</p><p class="text-[11px] text-slate-400">Total Stay Duration</p></div>
+          </div>
+          <div class="va-card rounded-2xl p-3.5 flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-400/30 text-emerald-400 flex items-center justify-center"><i class="fa-solid fa-map-pin"></i></div>
+            <div><p id="va-kpi-unique" class="text-xl font-mono font-bold text-emerald-400">0</p><p class="text-[11px] text-slate-400">Unique Places</p></div>
+          </div>
+          <div class="va-card rounded-2xl p-3.5 flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-purple-500/15 border border-purple-400/30 text-purple-400 flex items-center justify-center"><i class="fa-solid fa-repeat"></i></div>
+            <div><p id="va-kpi-repeat" class="text-xl font-mono font-bold text-purple-300">0</p><p class="text-[11px] text-slate-400">Repeat Visits</p></div>
+          </div>
+        </div>
+
+        <!-- Advanced Search & Filter Toolbar -->
+        <div class="va-card rounded-2xl p-3.5 space-y-2.5">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2">
+            <input type="text" id="va-filter-search" placeholder="Search place, notes or lat, lng..." class="va-input lg:col-span-2" />
+            <select id="va-filter-preset" class="va-input">
+              <option value="ALL">All Time</option>
+              <option value="TODAY">Today</option>
+              <option value="YESTERDAY">Yesterday</option>
+              <option value="7D">Last 7 Days</option>
+              <option value="30D">Last 30 Days</option>
+              <option value="CUSTOM">Custom Date Range</option>
+            </select>
+            <select id="va-filter-duration" class="va-input">
+              <option value="10">Min Stay: 10+ mins</option>
+              <option value="30">Min Stay: 30+ mins</option>
+              <option value="60">Min Stay: 1+ hour</option>
+              <option value="180">Min Stay: 3+ hours</option>
+            </select>
+            <select id="va-filter-device" class="va-input">
+              <option value="ALL">All Devices</option>
+            </select>
+            <select id="va-filter-category" class="va-input">
+              <option value="ALL">All Categories</option>
+              ${CATEGORIES.map((c) => `<option value="${c}">${c}</option>`).join("")}
+            </select>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <div id="va-custom-dates" class="hidden flex items-center gap-2 text-xs">
+              <input type="date" id="va-date-from" class="va-input" />
+              <span class="text-slate-500">to</span>
+              <input type="date" id="va-date-to" class="va-input" />
+            </div>
+            <div class="flex items-center gap-2 ml-auto">
+              <select id="va-filter-sort" class="va-input">
+                <option value="NEWEST">Sort: Newest First</option>
+                <option value="OLDEST">Sort: Oldest First</option>
+                <option value="LONGEST">Sort: Longest Duration</option>
+              </select>
+              <button type="button" id="va-clear-filters" class="va-btn bg-rose-500/15 border border-rose-500/35 text-rose-300 hover:bg-rose-500 hover:text-white">
+                Clear All Filters
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Smart Visit Cards Grid -->
+        <div id="va-cards-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3"></div>
+        <div id="va-pagination"></div>
+
+        <!-- Bottom Section: Daily Vertical Timeline + Location Intelligence -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 pt-2">
+          <div class="lg:col-span-7 va-card rounded-2xl p-4 space-y-3">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-cyan-300"><i class="fa-solid fa-timeline mr-1.5"></i> Daily Visit Timeline</h3>
+              <input type="date" id="va-timeline-date" value="${vaFilters.timelineDate}" class="va-input py-1 text-xs" />
+            </div>
+            <div id="va-timeline-list" class="max-h-72 overflow-y-auto pr-1"></div>
+          </div>
+
+          <div class="lg:col-span-5 va-card rounded-2xl p-4 space-y-3">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-emerald-300"><i class="fa-solid fa-brain mr-1.5"></i> Location Intelligence</h3>
+              <span class="text-[10px] text-slate-400">Saved & Frequent Places</span>
+            </div>
+            <div id="va-saved-places-list" class="max-h-72 overflow-y-auto space-y-2 pr-1"></div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    // Bind Filter & Action Events
+    document.getElementById("va-btn-refresh").onclick = loadVisitAnalyticsData;
+    document.getElementById("va-btn-csv").onclick = () => exportStopsCSV(vaFilteredStops);
+    document.getElementById("va-btn-print").onclick = () => window.print();
+    document.getElementById("va-summary-export").onchange = (e) => {
+      if (e.target.value) {
+        exportPeriodSummary(e.target.value);
+        e.target.value = "";
+      }
+    };
+
+    document.getElementById("va-filter-search").oninput = (e) => {
+      vaFilters.search = e.target.value;
+      vaCurrentPage = 1;
+      applyFiltersAndRender();
+    };
+    document.getElementById("va-filter-preset").onchange = (e) => {
+      vaFilters.preset = e.target.value;
+      const customBox = document.getElementById("va-custom-dates");
+      if (vaFilters.preset === "CUSTOM") customBox.classList.remove("hidden");
+      else customBox.classList.add("hidden");
+      vaCurrentPage = 1;
+      applyFiltersAndRender();
+    };
+    document.getElementById("va-date-from").onchange = (e) => {
+      vaFilters.dateFrom = e.target.value;
+      applyFiltersAndRender();
+    };
+    document.getElementById("va-date-to").onchange = (e) => {
+      vaFilters.dateTo = e.target.value;
+      applyFiltersAndRender();
+    };
+    document.getElementById("va-filter-duration").onchange = (e) => {
+      vaFilters.minDuration = Number(e.target.value);
+      vaCurrentPage = 1;
+      applyFiltersAndRender();
+    };
+    document.getElementById("va-filter-device").onchange = (e) => {
+      vaFilters.deviceId = e.target.value;
+      vaCurrentPage = 1;
+      applyFiltersAndRender();
+    };
+    document.getElementById("va-filter-category").onchange = (e) => {
+      vaFilters.category = e.target.value;
+      vaCurrentPage = 1;
+      applyFiltersAndRender();
+    };
+    document.getElementById("va-filter-sort").onchange = (e) => {
+      vaFilters.sortBy = e.target.value;
+      applyFiltersAndRender();
+    };
+    document.getElementById("va-timeline-date").onchange = (e) => {
+      vaFilters.timelineDate = e.target.value;
+      renderDailyTimeline();
+    };
+
+    document.getElementById("va-clear-filters").onclick = () => {
+      vaFilters.search = "";
+      vaFilters.preset = "ALL";
+      vaFilters.dateFrom = "";
+      vaFilters.dateTo = "";
+      vaFilters.minDuration = 10;
+      vaFilters.deviceId = "ALL";
+      vaFilters.category = "ALL";
+      vaFilters.sortBy = "NEWEST";
+      document.getElementById("va-filter-search").value = "";
+      document.getElementById("va-filter-preset").value = "ALL";
+      document.getElementById("va-custom-dates").classList.add("hidden");
+      document.getElementById("va-filter-duration").value = "10";
+      document.getElementById("va-filter-device").value = "ALL";
+      document.getElementById("va-filter-category").value = "ALL";
+      document.getElementById("va-filter-sort").value = "NEWEST";
+      vaCurrentPage = 1;
+      applyFiltersAndRender();
+    };
+
+    // Delegate Card Button & Category Actions
+    container.addEventListener("click", async (e) => {
+      if (e.target.id === "va-prev-page" && vaCurrentPage > 1) {
+        vaCurrentPage--;
+        renderSmartVisitCards();
+        return;
+      }
+      if (e.target.id === "va-next-page") {
+        vaCurrentPage++;
+        renderSmartVisitCards();
+        return;
+      }
+
+      const btn = e.target.closest("button[data-action]");
+      if (!btn) return;
+      const stop = vaAllStops.find((s) => s.id === btn.dataset.stopId);
+      if (!stop) return;
+
+      const action = btn.dataset.action;
+      if (action === "details") openVisitDetailsModal(stop);
+      if (action === "rename") {
+        const newName = prompt("Enter custom location name:", stop.name);
+        if (newName && newName.trim()) {
+          await savePlaceUpdate(stop, { custom_name: newName.trim() });
+        }
+      }
+      if (action === "note") {
+        const newNote = prompt("Add personal notes for this location:", stop.notes || "");
+        if (newNote !== null) {
+          await savePlaceUpdate(stop, { notes: newNote.trim() });
+        }
+      }
+      if (action === "bookmark") {
+        await savePlaceUpdate(stop, { is_bookmarked: !stop.isBookmarked });
+      }
+      if (action === "ignore") {
+        await ignoreStopRecord(stop);
+      }
+    });
+
+    container.addEventListener("change", async (e) => {
+      if (e.target.classList.contains("va-cat-select")) {
+        const stop = vaAllStops.find((s) => s.id === e.target.dataset.stopId);
+        if (stop) {
+          await savePlaceUpdate(stop, { category: e.target.value });
+        }
+      }
+    });
+
+    loadVisitAnalyticsData();
+  }
+
+  window.addEventListener("load", () => setTimeout(buildVisitAnalyticsUI, 900));
+  const obs = new MutationObserver(() => buildVisitAnalyticsUI());
+  obs.observe(document.body, { childList: true, subtree: true });
+})();
+</script>
 </body>
 </html>

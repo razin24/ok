@@ -866,43 +866,150 @@
           <div id="full-stops-container" style="display: flex; flex-direction: column; gap: 10px;"></div>
         </section>
 
-        <!-- 7. REPORTS & ANALYTICS (MINIMALIST LIGHT BI) TAB -->
+      <!-- 7. REPORTS & ANALYTICS (EXECUTIVE LIGHT BI SUITE) TAB -->
         <section id="tab-reports" class="tab-panel hidden">
           <div class="bi-light-shell">
-            <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;">
+            <!-- Executive Report Header -->
+            <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; border-bottom: 1px solid #e2e8f0; padding-bottom: 14px;">
               <div>
-                <strong style="font-size: 16px; color: #0f172a;">Reports & Business Intelligence</strong>
-                <div style="font-size: 12px; color: #475569;">Operational telemetry summary and activity trends</div>
+                <div style="display: flex; align-items: center; gap: 8px;">
+                  <span style="background: #e0f2fe; color: #0369a1; font-size: 10px; font-weight: 700; padding: 3px 8px; border-radius: 5px; letter-spacing: 0.05em;">EXECUTIVE ANALYTICS</span>
+                  <span id="bi-report-period-badge" class="font-mono" style="font-size: 11px; color: #64748b;">Scope: Last 30 Days</span>
+                </div>
+                <h2 style="font-size: 19px; font-weight: 700; color: #0f172a; margin: 4px 0 2px; letter-spacing: -0.02em;">Reports & Business Intelligence</h2>
+                <p style="font-size: 12px; color: #475569; margin: 0;">Comprehensive telemetry metrics, movement distribution, and fleet efficiency report</p>
               </div>
-              <div style="display: flex; flex-wrap: wrap; gap: 8px;">
-                <select id="bi-range-select" aria-label="Report Date Range" class="select-ctrl" style="background: #ffffff; color: #0f172a; border-color: #cbd5e1;">
-                  <option value="1">Today (24h)</option>
+
+              <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px;">
+                <select id="bi-range-select" aria-label="Report Date Range" class="select-ctrl" style="background: #ffffff; color: #0f172a; border-color: #cbd5e1; font-weight: 600;">
+                  <option value="1">Today (Last 24h)</option>
                   <option value="7">Last 7 Days</option>
                   <option value="30" selected>Last 30 Days</option>
+                  <option value="90">Last 90 Days</option>
                 </select>
-                <button type="button" id="bi-export-csv-btn" class="btn" style="background: #ffffff; color: #0f172a; border-color: #cbd5e1;">Export CSV</button>
-                <button type="button" id="bi-print-btn" class="btn btn-primary">Print / PDF</button>
+                <button type="button" id="bi-export-csv-btn" class="btn" style="background: #ffffff; color: #0f172a; border-color: #cbd5e1;">
+                  <i class="fa-solid fa-file-csv" style="color: #0891b2;"></i> Export CSV
+                </button>
+                <button type="button" id="bi-print-btn" class="btn btn-primary">
+                  <i class="fa-solid fa-print"></i> Print / PDF
+                </button>
               </div>
             </div>
 
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px;">
-              <div class="bi-light-card">
-                <div style="font-size: 11px; color: #64748b;">RECORDED LOCATIONS</div>
-                <div id="bi-total-records" style="font-size: 20px; font-weight: 700; color: #0f172a;">0</div>
+            <!-- 6 Executive KPI Cards -->
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px;">
+              <div class="bi-light-card" style="border-top: 3px solid #0891b2;">
+                <div style="font-size: 10.5px; font-weight: 700; color: #64748b; letter-spacing: 0.04em;">TELEMETRY PINGS</div>
+                <div id="bi-total-records" class="font-mono" style="font-size: 22px; font-weight: 700; color: #0f172a; margin: 4px 0 2px;">0</div>
+                <div id="bi-avg-daily-pings" style="font-size: 11px; color: #0891b2; font-weight: 500;">0 pings / day</div>
               </div>
-              <div class="bi-light-card">
-                <div style="font-size: 11px; color: #64748b;">ACTIVE GEOFENCES</div>
-                <div id="bi-total-geofences" style="font-size: 20px; font-weight: 700; color: #0891b2;">0</div>
+
+              <div class="bi-light-card" style="border-top: 3px solid #059669;">
+                <div style="font-size: 10.5px; font-weight: 700; color: #64748b; letter-spacing: 0.04em;">ESTIMATED DISTANCE</div>
+                <div id="bi-total-distance" class="font-mono" style="font-size: 22px; font-weight: 700; color: #0f172a; margin: 4px 0 2px;">0.00 km</div>
+                <div id="bi-moving-ratio" style="font-size: 11px; color: #059669; font-weight: 500;">0% active transit</div>
               </div>
-              <div class="bi-light-card">
-                <div style="font-size: 11px; color: #64748b;">GEOFENCE ALERTS</div>
-                <div id="bi-total-alerts" style="font-size: 20px; font-weight: 700; color: #d97706;">0</div>
+
+              <div class="bi-light-card" style="border-top: 3px solid #4f46e5;">
+                <div style="font-size: 10.5px; font-weight: 700; color: #64748b; letter-spacing: 0.04em;">AVG / MAX SPEED</div>
+                <div id="bi-avg-speed" class="font-mono" style="font-size: 22px; font-weight: 700; color: #0f172a; margin: 4px 0 2px;">0.0 km/h</div>
+                <div id="bi-max-speed" style="font-size: 11px; color: #4f46e5; font-weight: 500;">Peak: 0.0 km/h</div>
+              </div>
+
+              <div class="bi-light-card" style="border-top: 3px solid #d97706;">
+                <div style="font-size: 10.5px; font-weight: 700; color: #64748b; letter-spacing: 0.04em;">STATIONARY STOPS</div>
+                <div id="bi-total-stops" class="font-mono" style="font-size: 22px; font-weight: 700; color: #0f172a; margin: 4px 0 2px;">0</div>
+                <div id="bi-stay-duration" style="font-size: 11px; color: #d97706; font-weight: 500;">Total stay: 0 mins</div>
+              </div>
+
+              <div class="bi-light-card" style="border-top: 3px solid #0284c7;">
+                <div style="font-size: 10.5px; font-weight: 700; color: #64748b; letter-spacing: 0.04em;">GEOFENCES & ALERTS</div>
+                <div id="bi-total-geofences" class="font-mono" style="font-size: 22px; font-weight: 700; color: #0f172a; margin: 4px 0 2px;">0</div>
+                <div id="bi-total-alerts-sub" style="font-size: 11px; color: #dc2626; font-weight: 500;">0 triggered alerts</div>
+              </div>
+
+              <div class="bi-light-card" style="border-top: 3px solid #475569;">
+                <div style="font-size: 10.5px; font-weight: 700; color: #64748b; letter-spacing: 0.04em;">GPS PRECISION & BATTERY</div>
+                <div id="bi-avg-accuracy" class="font-mono" style="font-size: 22px; font-weight: 700; color: #0f172a; margin: 4px 0 2px;">-- m</div>
+                <div id="bi-avg-battery" style="font-size: 11px; color: #475569; font-weight: 500;">Avg Battery: --%</div>
               </div>
             </div>
 
-            <div class="bi-light-card" style="height: 270px;">
-              <canvas id="bi-trend-chart"></canvas>
+            <!-- Primary Daily Activity Trend Chart -->
+            <div class="bi-light-card">
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                <div>
+                  <strong style="font-size: 13.5px; color: #0f172a;">Daily Telemetry Volume Trend</strong>
+                  <div style="font-size: 11px; color: #64748b;">Recorded GPS data points per day across selected period</div>
+                </div>
+                <span style="font-size: 11px; font-weight: 600; color: #0891b2; background: #ecfeff; border: 1px solid #cffafe; padding: 2px 8px; border-radius: 6px;">Asia/Dhaka (BDT)</span>
+              </div>
+              <div style="height: 240px; position: relative;">
+                <canvas id="bi-trend-chart"></canvas>
+              </div>
             </div>
+
+            <!-- Secondary 2-Column Charts: Movement Breakdown & Hourly Distribution -->
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px;">
+              <div class="bi-light-card">
+                <strong style="font-size: 13.5px; color: #0f172a; display: block;">Movement State Distribution</strong>
+                <span style="font-size: 11px; color: #64748b; display: block; margin-bottom: 10px;">Proportion of Vehicle Transit, Walking, and Stationary states</span>
+                <div style="height: 210px; position: relative;">
+                  <canvas id="bi-movement-chart"></canvas>
+                </div>
+              </div>
+
+              <div class="bi-light-card">
+                <strong style="font-size: 13.5px; color: #0f172a; display: block;">24-Hour Activity Distribution</strong>
+                <span style="font-size: 11px; color: #64748b; display: block; margin-bottom: 10px;">Hourly telemetry ping frequency (00:00 – 23:00)</span>
+                <div style="height: 210px; position: relative;">
+                  <canvas id="bi-hourly-chart"></canvas>
+                </div>
+              </div>
+            </div>
+
+            <!-- Executive Summary Tables -->
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px;">
+              <div class="bi-light-card" style="padding: 0; overflow: hidden;">
+                <div style="padding: 12px 16px; border-bottom: 1px solid #e2e8f0; background: #f1f5f9;">
+                  <strong style="font-size: 13px; color: #0f172a;">Device Performance Summary</strong>
+                </div>
+                <div style="overflow-x: auto;">
+                  <table style="width: 100%; border-collapse: collapse; font-size: 12px; text-align: left;">
+                    <thead>
+                      <tr style="background: #f8fafc; color: #475569; border-bottom: 1px solid #e2e8f0;">
+                        <th style="padding: 9px 12px;">Device</th>
+                        <th style="padding: 9px 12px;">Records</th>
+                        <th style="padding: 9px 12px;">Distance</th>
+                        <th style="padding: 9px 12px;">Max Speed</th>
+                        <th style="padding: 9px 12px;">Battery</th>
+                      </tr>
+                    </thead>
+                    <tbody id="bi-device-summary-body" style="color: #1e293b;"></tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div class="bi-light-card" style="padding: 0; overflow: hidden;">
+                <div style="padding: 12px 16px; border-bottom: 1px solid #e2e8f0; background: #f1f5f9;">
+                  <strong style="font-size: 13px; color: #0f172a;">Configured Geofence Zones</strong>
+                </div>
+                <div style="overflow-x: auto;">
+                  <table style="width: 100%; border-collapse: collapse; font-size: 12px; text-align: left;">
+                    <thead>
+                      <tr style="background: #f8fafc; color: #475569; border-bottom: 1px solid #e2e8f0;">
+                        <th style="padding: 9px 12px;">Zone Name</th>
+                        <th style="padding: 9px 12px;">Radius</th>
+                        <th style="padding: 9px 12px;">Coordinates</th>
+                        <th style="padding: 9px 12px;">Alerts</th>
+                      </tr>
+                    </thead>
+                    <tbody id="bi-geofence-summary-body" style="color: #1e293b;"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
           </div>
         </section>
 

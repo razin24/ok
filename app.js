@@ -1,20 +1,22 @@
 // =========================================================================
-// ORBIT INTELLIGENCE CRM — COMPLETE PRODUCTION APP.JS
-// Includes: Supabase Auth/Realtime, OSRM Road-Snapping, Geofence Search,
-// Stay-Time Stop Detection, Device Controls, CSV Export & Delete Device
+// ORBIT INTELLIGENCE CRM — CORE PRODUCTION APPLICATION (app.js)
 // =========================================================================
 
 const SUPABASE_URL = "https://kmpmwsqljcnbuuttuide.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_0-6LGSWXEdOckKggatevKg_nBrBsEs3";
 
-const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-  auth: {
-    persistSession: true,
-    storage: window.sessionStorage
-  }
-});
+// Reuse or create singleton Supabase client to prevent duplicate auth instances
+const supabaseClient =
+  window.__ORBIT_SB__ ||
+  window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: {
+      persistSession: true,
+      storage: window.sessionStorage
+    }
+  });
+window.__ORBIT_SB__ = supabaseClient;
 
-// Global State
+// Global Application State
 let allRecords = [];
 let allControls = [];
 let allGeofences = [];
@@ -31,12 +33,13 @@ let activeRoutePolyline = null;
 let fullRoutePolyline = null;
 let geoMarker = null;
 let geoCircle = null;
-let selectedGeoCoords = [22.70601, 90.37114]; // Default: Barishal
+let selectedGeoCoords = [22.70601, 90.37114];
 let analyticsChart = null;
 let idleTimer = null;
+let realtimeChannel = null;
 
 // =========================================================================
-// 1. INITIALIZATION & AUTHENTICATION GATE
+// 1. INITIALIZATION & AUTHENTICATION
 // =========================================================================
 document.addEventListener("DOMContentLoaded", async () => {
   startBDClock();
@@ -47,9 +50,17 @@ document.addEventListener("DOMContentLoaded", async () => {
     loginForm.addEventListener("submit", handleAdminLogin);
   }
 
-  const { data } = await supabaseClient.auth.getSession();
-  if (data && data.session) {
-    unlockDashboard(data.session.user);
+  try {
+    const { data, error } = await supabaseClient.auth.getSession();
+    if (error) {
+      console.error("[ORBIT Auth] Session check error:", error.message);
+      return;
+    }
+    if (data && data.session) {
+      unlockDashboard(data.session.user);
+    }
+  } catch (err) {
+    console.error("[ORBIT Auth] Initialization failure:", err);
   }
 });
 
@@ -74,6 +85,7 @@ async function handleAdminLogin(e) {
     if (error) throw error;
     unlockDashboard(data.user);
   } catch (err) {
+    console.error("[ORBIT Auth] Login failed:", err.message);
     if (errorEl) {
       errorEl.textContent = err.message || "Authentication failed.";
       errorEl.classList.remove("hidden");
@@ -116,7 +128,7 @@ function setupIdleAutoLock() {
       if (dashboardApp && !dashboardApp.classList.contains("hidden")) {
         logoutAdmin();
       }
-    }, 5 * 60 * 1000); // 5 minutes
+    }, 5 * 60 * 1000);
   };
   ["mousemove", "keydown", "click", "touchstart"].forEach((evt) =>
     window.addEventListener(evt, resetTimer, { passive: true })
@@ -125,7 +137,7 @@ function setupIdleAutoLock() {
 }
 
 // =========================================================================
-// 2. BD CLOCK & TAB NAVIGATION
+// 2. CLOCK & NAVIGATION
 // =========================================================================
 function startBDClock() {
   const updateClock = () => {
@@ -175,7 +187,7 @@ function switchTab(tabName, btnEl) {
 }
 
 // =========================================================================
-// 3. DATA FETCHING & SUPABASE REALTIME
+// 3. CORE DATA FETCHING & SUPABASE REALTIME
 // =========================================================================
 async function fetchAllData() {
   try {
@@ -184,7 +196,7 @@ async function fetchAllData() {
         .from("device_locations")
         .select("*")
         .order("recorded_at", { ascending: false })
-        .limit(200),
+        .limit(300),
       supabaseClient.from("device_controls").select("*"),
       supabaseClient.from("geofences").select("*").order("created_at", { ascending: false }),
       supabaseClient
@@ -194,20 +206,27 @@ async function fetchAllData() {
         .limit(50)
     ]);
 
-    if (locRes.data) allRecords = locRes.data;
-    if (ctrlRes.data) allControls = ctrlRes.data;
-    if (geoRes.data) allGeofences = geoRes.data;
-    if (alertRes.data) allAlerts = alertRes.data;
+    if (locRes.error) console.error("[ORBIT DB] device_locations error:", locRes.error.message);
+    if (ctrlRes.error) console.error("[ORBIT DB] device_controls error:", ctrlRes.error.message);
+    if (geoRes.error) console.error("[ORBIT DB] geofences error:", geoRes.error.message);
+    if (alertRes.error) console.error("[ORBIT DB] geofence_alerts error:", alertRes.error.message);
+
+    allRecords = locRes.data || [];
+    allControls = ctrlRes.data || [];
+    allGeofences = geoRes.data || [];
+    allAlerts = alertRes.data || [];
 
     populateDeviceSelector();
     renderDashboard();
   } catch (err) {
-    console.error("Data fetch error:", err);
+    console.error("[ORBIT DB] fetchAllData execution failed:", err);
   }
 }
 
 function subscribeRealtime() {
-  supabaseClient
+  if (realtimeChannel) return;
+
+  realtimeChannel = supabaseClient
     .channel("orbit-live-telemetry")
     .on(
       "postgres_changes",
@@ -215,7 +234,7 @@ function subscribeRealtime() {
       (payload) => {
         if (payload.new) {
           allRecords.unshift(payload.new);
-          if (allRecords.length > 300) allRecords.pop();
+          if (allRecords.length > 400) allRecords.pop();
           populateDeviceSelector();
           renderDashboard();
         }
@@ -242,6 +261,11 @@ function populateDeviceSelector() {
   allRecords.forEach((r) => {
     if (r.device_id && !deviceMap.has(r.device_id)) {
       deviceMap.set(r.device_id, r.device_name || r.device_id);
+    }
+  });
+  allControls.forEach((c) => {
+    if (c.device_id && !deviceMap.has(c.device_id)) {
+      deviceMap.set(c.device_id, c.device_id);
     }
   });
 
@@ -277,10 +301,17 @@ function onDeviceSelected() {
 function renderDashboard() {
   const deviceGroups = new Map();
   allRecords.forEach((r) => {
+    if (!r.device_id) return;
     if (!deviceGroups.has(r.device_id)) {
       deviceGroups.set(r.device_id, []);
     }
     deviceGroups.get(r.device_id).push(r);
+  });
+
+  allControls.forEach((c) => {
+    if (c.device_id && !deviceGroups.has(c.device_id)) {
+      deviceGroups.set(c.device_id, []);
+    }
   });
 
   const totalDevices = deviceGroups.size;
@@ -288,9 +319,10 @@ function renderDashboard() {
   const nowMs = Date.now();
 
   deviceGroups.forEach((records) => {
+    if (records.length === 0) return;
     const latest = records[0];
     const ts = Number(latest.recorded_at) || new Date(latest.created_at).getTime();
-    if (nowMs - ts < 10 * 60 * 1000) onlineCount++; // Online if updated within 10 mins
+    if (nowMs - ts < 10 * 60 * 1000) onlineCount++;
   });
 
   const offlineCount = Math.max(0, totalDevices - onlineCount);
@@ -299,7 +331,6 @@ function renderDashboard() {
   setText("stat-online-devices", onlineCount);
   setText("stat-offline-devices", offlineCount);
 
-  // Pick target device records
   const targetId = activeDeviceId || (totalDevices > 0 ? Array.from(deviceGroups.keys())[0] : null);
   const targetRecords = targetId ? deviceGroups.get(targetId) || [] : [];
   const latestRecord = targetRecords[0] || null;
@@ -320,7 +351,6 @@ function renderDashboard() {
     }
     setText("stat-last-update", formatTimeAgo(ts));
 
-    // Device Details Panel
     setText("detail-device-name", latestRecord.device_name || latestRecord.device_id);
     setText("detail-device-id", `ID: ${latestRecord.device_id}`);
     setText(
@@ -330,8 +360,8 @@ function renderDashboard() {
     setText("detail-accuracy", accVal);
     setText("detail-speed", `${speedVal} km/h`);
     setText("detail-movement-badge", latestRecord.movement_type || "STILL");
-    setText("detail-android", latestRecord.android_version || "Android 12+");
-    setText("detail-model", latestRecord.device_model || "Android Device");
+    setText("detail-android", latestRecord.android_version || "Android");
+    setText("detail-model", latestRecord.device_model || "Mobile Device");
     setText("detail-network", latestRecord.network_type || "Online");
     setText("detail-permission", latestRecord.location_permission || "Granted");
     setText("detail-last-sync", `Last sync: ${formatTimeAgo(ts)}`);
@@ -349,7 +379,6 @@ function renderDashboard() {
       gmapsBtn.href = `https://www.google.com/maps?q=${latestRecord.latitude},${latestRecord.longitude}`;
     }
 
-    // Sync Remote Control UI state
     const ctrl = allControls.find((c) => c.device_id === latestRecord.device_id);
     if (ctrl) {
       const toggleEl = document.getElementById("ctrl-tracking-enabled");
@@ -358,9 +387,8 @@ function renderDashboard() {
       if (modeEl && ctrl.tracking_mode) modeEl.value = ctrl.tracking_mode;
     }
 
-    // Update Maps with OSRM Road-Snapped Route
-    updateMapWithOSRMRoute(liveMap, targetRecords, true);
-    if (fullMap) updateMapWithOSRMRoute(fullMap, targetRecords, false);
+    updateMapRoute(liveMap, targetRecords, true);
+    if (fullMap) updateMapRoute(fullMap, targetRecords, false);
   }
 
   renderRecentActivity(targetRecords);
@@ -373,7 +401,7 @@ function renderDashboard() {
 }
 
 // =========================================================================
-// 5. LEAFLET MAPS & OSRM REAL-ROAD ROUTE SNAPPING
+// 5. LEAFLET MAPS & CHRONOLOGICAL ROUTE RENDERING
 // =========================================================================
 function createOSMTileLayer() {
   return L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
@@ -384,7 +412,7 @@ function createOSMTileLayer() {
 
 function initLiveMap() {
   const container = document.getElementById("live-map");
-  if (!container || liveMap) return;
+  if (!container || !window.L || liveMap) return;
 
   liveMap = L.map("live-map").setView([22.70601, 90.37114], 15);
   createOSMTileLayer().addTo(liveMap);
@@ -392,7 +420,7 @@ function initLiveMap() {
 
 function initFullMap() {
   const container = document.getElementById("full-live-map");
-  if (!container || fullMap) return;
+  if (!container || !window.L || fullMap) return;
 
   fullMap = L.map("full-live-map").setView([22.70601, 90.37114], 15);
   createOSMTileLayer().addTo(fullMap);
@@ -401,84 +429,15 @@ function initFullMap() {
     ? allRecords.filter((r) => r.device_id === activeDeviceId)
     : allRecords;
   if (targetRecords.length > 0) {
-    updateMapWithOSRMRoute(fullMap, targetRecords, false);
+    updateMapRoute(fullMap, targetRecords, false);
   }
 }
 
-/**
- * Chronologically orders GPS records, downsamples to max 80 waypoints,
- * queries the free OSRM Driving API, converts GeoJSON [lng, lat] to [lat, lng],
- * and falls back to straight segments if OSRM fails.
- */
-async function getOSRMSnappedCoordinates(records) {
-  if (!Array.isArray(records) || records.length < 2) return [];
-
-  // 1. Chronological order (oldest -> newest)
-  const sorted = [...records]
-    .filter((r) => typeof r.latitude === "number" && typeof r.longitude === "number")
-    .sort((a, b) => Number(a.recorded_at || 0) - Number(b.recorded_at || 0));
-
-  if (sorted.length < 2) return [];
-
-  // 2. Remove stationary duplicates (< ~5 meters)
-  const filtered = [[sorted[0].latitude, sorted[0].longitude]];
-  for (let i = 1; i < sorted.length; i++) {
-    const [prevLat, prevLng] = filtered[filtered.length - 1];
-    const currLat = sorted[i].latitude;
-    const currLng = sorted[i].longitude;
-    if (Math.abs(currLat - prevLat) > 0.00005 || Math.abs(currLng - prevLng) > 0.00005) {
-      filtered.push([currLat, currLng]);
-    }
-  }
-
-  if (filtered.length < 2) return filtered;
-
-  // 3. Downsample to max 80 waypoints while preserving start and end points
-  const maxWaypoints = 80;
-  let waypoints = filtered;
-  if (filtered.length > maxWaypoints) {
-    const step = (filtered.length - 1) / (maxWaypoints - 1);
-    waypoints = [];
-    for (let i = 0; i < maxWaypoints; i++) {
-      waypoints.push(filtered[Math.round(i * step)]);
-    }
-  }
-
-  // 4. Query OSRM Routing API ({lng},{lat})
-  const coordString = waypoints
-    .map(([lat, lng]) => `${lng.toFixed(6)},${lat.toFixed(6)}`)
-    .join(";");
-
-  const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${coordString}?overview=full&geometries=geojson`;
-
-  try {
-    const response = await fetch(osrmUrl);
-    if (!response.ok) throw new Error(`OSRM HTTP ${response.status}`);
-
-    const data = await response.json();
-    if (
-      data.code === "Ok" &&
-      Array.isArray(data.routes) &&
-      data.routes[0] &&
-      data.routes[0].geometry &&
-      Array.isArray(data.routes[0].geometry.coordinates)
-    ) {
-      // Convert GeoJSON [lng, lat] -> Leaflet [lat, lng]
-      return data.routes[0].geometry.coordinates.map(([lng, lat]) => [lat, lng]);
-    }
-  } catch (err) {
-    console.warn("OSRM road snapping failed, falling back to straight polyline:", err);
-  }
-
-  // 5. Fallback to straight segments
-  return waypoints;
-}
-
-async function updateMapWithOSRMRoute(mapInstance, records, isOverviewMap) {
-  if (!mapInstance || !records || records.length === 0) return;
+function updateMapRoute(mapInstance, records, isOverviewMap) {
+  if (!mapInstance || !window.L || !records || records.length === 0) return;
 
   const latest = records[0];
-  const latestLatLng = [latest.latitude, latest.longitude];
+  const latestLatLng = [Number(latest.latitude), Number(latest.longitude)];
 
   const pulseIcon = L.divIcon({
     className: "",
@@ -492,7 +451,7 @@ async function updateMapWithOSRMRoute(mapInstance, records, isOverviewMap) {
     liveMarker = L.marker(latestLatLng, { icon: pulseIcon })
       .addTo(mapInstance)
       .bindPopup(
-        `<b>${latest.device_name || latest.device_id}</b><br>Speed: ${Number(latest.speed_kmh || 0).toFixed(1)} km/h<br>Battery: ${latest.battery_percent ?? "--"}%`
+        `<b>${escapeHtml(latest.device_name || latest.device_id)}</b><br>Speed: ${Number(latest.speed_kmh || 0).toFixed(1)} km/h<br>Battery: ${latest.battery_percent ?? "--"}%`
       );
   } else {
     if (fullMarker) mapInstance.removeLayer(fullMarker);
@@ -501,8 +460,10 @@ async function updateMapWithOSRMRoute(mapInstance, records, isOverviewMap) {
 
   mapInstance.setView(latestLatLng, 15);
 
-  // Snap history route to OpenStreetMap roads
-  const snappedRoute = await getOSRMSnappedCoordinates(records);
+  const sortedCoords = [...records]
+    .filter((r) => typeof r.latitude === "number" && typeof r.longitude === "number")
+    .sort((a, b) => Number(a.recorded_at || 0) - Number(b.recorded_at || 0))
+    .map((r) => [r.latitude, r.longitude]);
 
   if (isOverviewMap && activeRoutePolyline) {
     mapInstance.removeLayer(activeRoutePolyline);
@@ -513,21 +474,17 @@ async function updateMapWithOSRMRoute(mapInstance, records, isOverviewMap) {
     fullRoutePolyline = null;
   }
 
-  if (snappedRoute.length >= 2) {
-    const polyline = L.polyline(snappedRoute, {
-      color: "#2563EB",
-      weight: 4.5,
-      opacity: 0.9,
-      smoothFactor: 1.2,
+  if (sortedCoords.length >= 2) {
+    const polyline = L.polyline(sortedCoords, {
+      color: "#22D3EE",
+      weight: 4,
+      opacity: 0.85,
       lineJoin: "round",
       lineCap: "round"
     }).addTo(mapInstance);
 
-    if (isOverviewMap) {
-      activeRoutePolyline = polyline;
-    } else {
-      fullRoutePolyline = polyline;
-    }
+    if (isOverviewMap) activeRoutePolyline = polyline;
+    else fullRoutePolyline = polyline;
   }
 }
 
@@ -627,11 +584,11 @@ function showControlFeedback(msg, isError) {
 }
 
 // =========================================================================
-// 7. GEOFENCE MANAGER & LOCATION SEARCH (NOMINATIM + DIRECT LAT/LNG)
+// 7. GEOFENCE MANAGER & LOCATION SEARCH
 // =========================================================================
 function initGeofenceMap() {
   const container = document.getElementById("geofence-map");
-  if (!container || geoMap) return;
+  if (!container || !window.L || geoMap) return;
 
   geoMap = L.map("geofence-map").setView(selectedGeoCoords, 15);
   createOSMTileLayer().addTo(geoMap);
@@ -700,7 +657,6 @@ async function searchGeofenceLocation() {
   if (btnEl) btnEl.disabled = true;
 
   try {
-    // Direct Lat, Lng check
     const coordMatch = query.match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);
     if (coordMatch) {
       const lat = parseFloat(coordMatch[1]);
@@ -711,7 +667,6 @@ async function searchGeofenceLocation() {
       }
     }
 
-    // OpenStreetMap Nominatim Geocoding Search
     const response = await fetch(
       `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(query)}`,
       { headers: { "Accept-Language": "en" } }
@@ -765,7 +720,8 @@ async function saveGeofenceZone() {
     });
 
     if (error) throw error;
-    document.getElementById("geo-name").value = "";
+    const nameInput = document.getElementById("geo-name");
+    if (nameInput) nameInput.value = "";
     await fetchAllData();
     alert("Geofence saved successfully.");
   } catch (err) {
@@ -808,7 +764,7 @@ async function deleteGeofenceZone(zoneId) {
 }
 
 // =========================================================================
-// 8. STAY-TIME STOP DETECTION (30M RADIUS, >= 10 MINUTES)
+// 8. STAY-TIME STOP DETECTION, HISTORY, CHARTS & SYNC MONITOR
 // =========================================================================
 function calculateDistanceMeters(lat1, lon1, lat2, lon2) {
   const R = 6371000;
@@ -924,16 +880,13 @@ function renderStayTimeStops(records) {
           </div>
           <p class="text-xs font-mono text-slate-300">Coords: ${s.lat.toFixed(5)}, ${s.lng.toFixed(5)}</p>
           <a href="https://www.google.com/maps?q=${s.lat},${s.lng}" target="_blank"
-            class="inline-block text-xs text-cyan-400 hover:underline">View Stop on Google Maps →</a>
+            class="inline-block text-xs text-cyan-400 hover:underline">View Stop on Google Maps</a>
         </div>`
       )
       .join("");
   }
 }
 
-// =========================================================================
-// 9. ACTIVITY STREAM, HISTORY TABLE, CSV EXPORT, CHARTS & ALERTS
-// =========================================================================
 function renderRecentActivity(records) {
   const listEl = document.getElementById("recent-activity-list");
   if (!listEl) return;
@@ -1070,16 +1023,16 @@ function renderSyncMonitor(deviceGroups) {
   const now = Date.now();
   let html = "";
   deviceGroups.forEach((records, id) => {
-    const latest = records[0];
-    const ts = Number(latest.recorded_at) || new Date(latest.created_at).getTime();
-    const online = now - ts < 10 * 60 * 1000;
+    const latest = records[0] || null;
+    const ts = latest ? Number(latest.recorded_at) || new Date(latest.created_at).getTime() : null;
+    const online = ts ? now - ts < 10 * 60 * 1000 : false;
     html += `
       <tr>
-        <td class="p-3 text-white font-semibold">${escapeHtml(latest.device_name || id)} (${id})</td>
+        <td class="p-3 text-white font-semibold">${escapeHtml(latest?.device_name || id)} (${id})</td>
         <td class="p-3 ${online ? "text-emerald-400" : "text-rose-400"}">${online ? "Online" : "Offline"}</td>
-        <td class="p-3">${formatTimeAgo(ts)}</td>
+        <td class="p-3">${ts ? formatTimeAgo(ts) : "Never"}</td>
         <td class="p-3">${records.length}</td>
-        <td class="p-3">${latest.battery_percent ?? "--"}%</td>
+        <td class="p-3">${latest?.battery_percent ?? "--"}%</td>
       </tr>`;
   });
   tbody.innerHTML = html;
@@ -1115,7 +1068,7 @@ function renderAlerts() {
 }
 
 // =========================================================================
-// 10. FORMATTING & UTILITY HELPERS
+// 9. FORMATTING & UTILITY HELPERS
 // =========================================================================
 function setText(id, val) {
   const el = document.getElementById(id);
@@ -1161,7 +1114,7 @@ function formatBDFull(ts) {
   });
 }
 
-// Auto-refresh fallback every 30 seconds
+// Periodic background data sync every 30 seconds
 setInterval(() => {
   const dashboardApp = document.getElementById("dashboard-app");
   if (dashboardApp && !dashboardApp.classList.contains("hidden")) {

@@ -956,5 +956,77 @@
   };
 })();
 </script>
+  <script>
+(function () {
+  const SB_URL = "https://kmpmwsqljcnbuuttuide.supabase.co";
+  const SB_KEY = "sb_publishable_0-6LGSWXEdOckKggatevKg_nBrBsEs3";
+  const zoneStateCache = {};
+
+  function getDistanceMeters(lat1, lon1, lat2, lon2) {
+    const R = 6371000;
+    const dLat = ((lat2 - lat1) * Math.PI) / 180;
+    const dLon = ((lon2 - lon1) * Math.PI) / 180;
+    const a =
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos((lat1 * Math.PI) / 180) *
+        Math.cos((lat2 * Math.PI) / 180) *
+        Math.sin(dLon / 2) *
+        Math.sin(dLon / 2);
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  async function evaluateGeofencesAuto() {
+    if (!window.supabase) return;
+    const client = window.supabase.createClient(SB_URL, SB_KEY, {
+      auth: { persistSession: true, storage: window.sessionStorage }
+    });
+
+    const [{ data: zones }, { data: latestPings }] = await Promise.all([
+      client.from("geofences").select("*"),
+      client.from("device_locations").select("*").order("recorded_at", { ascending: false }).limit(20)
+    ]);
+
+    if (!zones || !zones.length || !latestPings || !latestPings.length) return;
+
+    const latestByDevice = {};
+    latestPings.forEach((p) => {
+      if (!latestByDevice[p.device_id]) latestByDevice[p.device_id] = p;
+    });
+
+    for (const zone of zones) {
+      const ping = latestByDevice[zone.device_id];
+      if (!ping) continue;
+
+      const dist = getDistanceMeters(ping.latitude, ping.longitude, zone.latitude, zone.longitude);
+      const isInside = dist <= Number(zone.radius_meters || 200);
+      const cacheKey = `${zone.id}_${zone.device_id}`;
+      const prevInside = zoneStateCache[cacheKey];
+
+      if (prevInside === undefined) {
+        zoneStateCache[cacheKey] = isInside;
+        continue;
+      }
+
+      if (prevInside !== isInside) {
+        zoneStateCache[cacheKey] = isInside;
+        const eventType = isInside ? "ENTERED" : "EXITED";
+
+        if ((isInside && zone.notify_enter !== false) || (!isInside && zone.notify_exit !== false)) {
+          await client.from("geofence_alerts").insert({
+            device_id: zone.device_id,
+            zone_name: zone.name,
+            event_type: eventType,
+            latitude: ping.latitude,
+            longitude: ping.longitude
+          });
+        }
+      }
+    }
+  }
+
+  setInterval(evaluateGeofencesAuto, 15000);
+  window.addEventListener("load", () => setTimeout(evaluateGeofencesAuto, 2000));
+})();
+</script>
 </body>
 </html>

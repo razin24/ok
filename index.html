@@ -1028,5 +1028,255 @@
   window.addEventListener("load", () => setTimeout(evaluateGeofencesAuto, 2000));
 })();
 </script>
+  <script>
+(function () {
+  const SB_URL = "https://kmpmwsqljcnbuuttuide.supabase.co";
+  const SB_KEY = "sb_publishable_0-6LGSWXEdOckKggatevKg_nBrBsEs3";
+  let selectedZoneObj = null;
+
+  function calcMeters(lat1, lon1, lat2, lon2) {
+    const R = 6371000;
+    const dLat = ((lat2 - lat1) * Math.PI) / 180;
+    const dLon = ((lon2 - lon1) * Math.PI) / 180;
+    const a =
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos((lat1 * Math.PI) / 180) *
+        Math.cos((lat2 * Math.PI) / 180) *
+        Math.sin(dLon / 2) *
+        Math.sin(dLon / 2);
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  function formatBD(ts) {
+    return new Date(ts).toLocaleString("en-GB", {
+      timeZone: "Asia/Dhaka",
+      day: "2-digit",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true
+    });
+  }
+
+  function focusGeofenceOnMap(lat, lng, radius, name) {
+    const geoMapContainer = document.getElementById("geofence-map");
+    if (!geoMapContainer) return;
+
+    for (const key in window) {
+      try {
+        const val = window[key];
+        if (val && typeof val.setView === "function" && typeof val.getContainer === "function") {
+          if (val.getContainer() === geoMapContainer) {
+            val.setView([lat, lng], 16);
+            if (window._activeZoneHighlight) {
+              val.removeLayer(window._activeZoneHighlight);
+            }
+            window._activeZoneHighlight = L.circle([lat, lng], {
+              color: "#F59E0B",
+              fillColor: "#F59E0B",
+              fillOpacity: 0.22,
+              radius: Number(radius) || 200
+            })
+              .addTo(val)
+              .bindPopup(`<b>${name}</b> (${radius}m)`)
+              .openPopup();
+            break;
+          }
+        }
+      } catch (e) {}
+    }
+  }
+
+  async function loadZoneVisitReport(zone) {
+    selectedZoneObj = zone;
+    const panel = document.getElementById("orbit-zone-report-panel");
+    const titleEl = document.getElementById("orbit-zone-report-title");
+    const bodyEl = document.getElementById("orbit-zone-report-body");
+    if (!panel || !bodyEl) return;
+
+    panel.style.display = "block";
+    titleEl.textContent = `Zone Report: ${zone.name} (${zone.radius_meters}m)`;
+    bodyEl.innerHTML = '<p style="color:#38bdf8;font-size:11px;">Loading area history...</p>';
+
+    focusGeofenceOnMap(zone.latitude, zone.longitude, zone.radius_meters, zone.name);
+
+    if (!window.supabase) return;
+    const client = window.supabase.createClient(SB_URL, SB_KEY, {
+      auth: { persistSession: true, storage: window.sessionStorage }
+    });
+
+    const selectEl = document.querySelector("header select, select");
+    const deviceFilter = selectEl && selectEl.value !== "ALL" ? selectEl.value : zone.device_id;
+
+    let query = client
+      .from("device_locations")
+      .select("*")
+      .order("recorded_at", { ascending: false })
+      .limit(300);
+
+    if (deviceFilter) {
+      query = query.eq("device_id", deviceFilter);
+    }
+
+    const { data: logs, error } = await query;
+    if (error || !logs || !logs.length) {
+      bodyEl.innerHTML = '<p style="color:#94a3b8;font-size:11px;">No location records found for this device.</p>';
+      return;
+    }
+
+    // ক্রনোলজিক্যাল অর্ডারে সাজিয়ে কখন এই জোনে ঢুকেছে/বের হয়েছে তা বের করা
+    const chrono = [...logs].sort((a, b) => Number(a.recorded_at) - Number(b.recorded_at));
+    const insidePoints = [];
+    const transitions = [];
+    let wasInside = null;
+
+    chrono.forEach((pt) => {
+      const dist = calcMeters(pt.latitude, pt.longitude, zone.latitude, zone.longitude);
+      const isInside = dist <= Number(zone.radius_meters || 200);
+      const ts = Number(pt.recorded_at) || new Date(pt.created_at).getTime();
+
+      if (isInside) {
+        insidePoints.push({ ...pt, dist: Math.round(dist), ts });
+      }
+
+      if (wasInside === null) {
+        if (isInside) {
+          transitions.push({ type: "ENTERED", ts, lat: pt.latitude, lng: pt.longitude, device: pt.device_name || pt.device_id });
+        }
+        wasInside = isInside;
+      } else if (wasInside !== isInside) {
+        transitions.push({
+          type: isInside ? "ENTERED" : "EXITED",
+          ts,
+          lat: pt.latitude,
+          lng: pt.longitude,
+          device: pt.device_name || pt.device_id
+        });
+        wasInside = isInside;
+      }
+    });
+
+    insidePoints.reverse();
+    transitions.reverse();
+
+    if (insidePoints.length === 0 && transitions.length === 0) {
+      bodyEl.innerHTML =
+        '<p style="color:#94a3b8;font-size:11px;">এই জোনের ভেতরে এখনো কোনো ডিভাইসের লোকেশন রেকর্ড পাওয়া যায়নি।</p>';
+      return;
+    }
+
+    let html = "";
+
+    // ১. কখন ঢুকেছে ও বের হয়েছে (Entry / Exit Log)
+    if (transitions.length > 0) {
+      html += '<div style="margin-bottom:8px;font-size:10px;color:#fbbf24;font-weight:700;">ENTRY / EXIT TIMELINE</div>';
+      html += transitions
+        .slice(0, 8)
+        .map(
+          (t) => `
+          <div style="display:flex;justify-content:space-between;align-items:center;background:#071120;border:1px solid ${
+            t.type === "ENTERED" ? "rgba(16,185,129,0.35)" : "rgba(244,63,94,0.35)"
+          };border-radius:8px;padding:6px 8px;margin-bottom:5px;font-size:11px;">
+            <div>
+              <span style="font-weight:700;color:${t.type === "ENTERED" ? "#34d399" : "#fb7185"};">${t.type}</span>
+              <span style="color:#cbd5e1;margin-left:5px;">${formatBD(t.ts)}</span>
+              <div style="font-size:10px;color:#94a3b8;">${Number(t.lat).toFixed(5)}, ${Number(t.lng).toFixed(5)}</div>
+            </div>
+            <a href="https://www.google.com/maps?q=${t.lat},${t.lng}" target="_blank"
+              style="background:#0ea5e9;color:#040811;font-weight:700;font-size:10px;padding:4px 8px;border-radius:6px;text-decoration:none;">
+              Map ↗
+            </a>
+          </div>`
+        )
+        .join("");
+    }
+
+    // ২. এই জোনের ভেতর কোন সময়ে কোন লোকেশনে ছিল (Inside Area Records)
+    html += `<div style="margin:8px 0 5px;font-size:10px;color:#38bdf8;font-weight:700;">INSIDE ZONE RECORDS (${insidePoints.length})</div>`;
+    html += insidePoints
+      .slice(0, 15)
+      .map(
+        (p) => `
+        <div style="display:flex;justify-content:space-between;align-items:center;background:#050b16;border:1px solid #1e293b;border-radius:8px;padding:6px 8px;margin-bottom:5px;font-size:11px;">
+          <div>
+            <div style="color:#f8fafc;font-weight:600;">${formatBD(p.ts)} <span style="color:#38bdf8;font-size:10px;">(${p.dist}m from center)</span></div>
+            <div style="font-size:10px;color:#94a3b8;">${Number(p.latitude).toFixed(5)}, ${Number(p.longitude).toFixed(5)} • ${Number(p.speed_kmh || 0).toFixed(1)} km/h</div>
+          </div>
+          <a href="https://www.google.com/maps?q=${p.latitude},${p.longitude}" target="_blank"
+            style="background:rgba(34,211,238,0.18);border:1px solid rgba(34,211,238,0.45);color:#22d3ee;font-weight:700;font-size:10px;padding:4px 8px;border-radius:6px;text-decoration:none;">
+            Map ↗
+          </a>
+        </div>`
+      )
+      .join("");
+
+    bodyEl.innerHTML = html;
+  }
+
+  async function enhanceSavedZonesUI() {
+    const savedHeading = Array.from(document.querySelectorAll("h3, h4, div, p")).find(
+      (el) => /^Saved zones$/i.test((el.textContent || "").trim())
+    );
+    if (!savedHeading || !savedHeading.parentElement) return;
+
+    const container = savedHeading.parentElement;
+
+    // রিপোর্ট প্যানেল না থাকলে তৈরি করা
+    if (!document.getElementById("orbit-zone-report-panel")) {
+      const reportBox = document.createElement("div");
+      reportBox.id = "orbit-zone-report-panel";
+      reportBox.style.cssText =
+        "margin-top:12px;background:#060e1c;border:1px solid rgba(34,211,238,0.35);border-radius:12px;padding:10px;max-height:260px;overflow-y:auto;";
+      reportBox.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;border-bottom:1px solid #1e293b;padding-bottom:5px;">
+          <span id="orbit-zone-report-title" style="font-size:11px;font-weight:700;color:#22d3ee;">Zone Activity Report</span>
+          <span style="font-size:10px;color:#94a3b8;">Click any zone above</span>
+        </div>
+        <div id="orbit-zone-report-body" style="font-size:11px;color:#94a3b8;">
+          উপরের যেকোনো Saved zone-এ ক্লিক করলে ওই এরিয়ার রিপোর্ট ও Google Map লিংক দেখাবে।
+        </div>
+      `;
+      container.appendChild(reportBox);
+    }
+
+    // প্রতিটি Saved zone কার্ডে ক্লিক করলে রিপোর্ট ও ম্যাপ ফোকাস চালু করা
+    if (!window.supabase) return;
+    const client = window.supabase.createClient(SB_URL, SB_KEY, {
+      auth: { persistSession: true, storage: window.sessionStorage }
+    });
+    const { data: zones } = await client.from("geofences").select("*");
+    if (!zones || !zones.length) return;
+
+    const cards = Array.from(container.querySelectorAll("div")).filter((div) =>
+      div.querySelector("button") && /Delete/i.test(div.textContent || "")
+    );
+
+    cards.forEach((card) => {
+      if (card.dataset.zoneBound === "1") return;
+      card.dataset.zoneBound = "1";
+      card.style.cursor = "pointer";
+      card.title = "Click to view Zone Report & Focus Map";
+
+      card.addEventListener("click", (e) => {
+        if (e.target.tagName === "BUTTON") return; // Delete বাটনে চাপলে রিপোর্ট খুলবে না
+        const text = card.textContent || "";
+        const matched = zones.find((z) => text.includes(z.name));
+        if (matched) {
+          loadZoneVisitReport(matched);
+        }
+      });
+    });
+
+    // প্রথমবার অটোমেটিক প্রথম জোনটির রিপোর্ট লোড করা
+    if (!selectedZoneObj && zones[0]) {
+      loadZoneVisitReport(zones[0]);
+    }
+  }
+
+  window.addEventListener("load", () => setTimeout(enhanceSavedZonesUI, 1200));
+  const observer = new MutationObserver(() => enhanceSavedZonesUI());
+  observer.observe(document.body, { childList: true, subtree: true });
+})();
+</script>
 </body>
 </html>

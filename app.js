@@ -1,192 +1,1371 @@
-(()=>{
-const SB='https://kmpmwsqljcnbuuttuide.supabase.co',KEY='sb_publishable_0-6LGSWXEdOckKggatevKg_nBrBsEs3',ADMIN='razinhowlader272@gmail.com';
-window.orbitDB=window.supabase.createClient(SB,KEY,{auth:{storage:window.sessionStorage,persistSession:true,autoRefreshToken:true}});
-const db=window.orbitDB,$=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
-const S={rows:[],devs:[],cur:'',set:{auto_refresh_sec:60,offline_threshold_min:10,stop_radius_m:30,stop_min_duration_min:10,display_name:''},ctrl:{},zones:[],alerts:[],places:[],ign:[],maps:{},tab:'overview',user:null};
-const TABS=[['overview','Overview'],['live','Live map'],['route','Route & playback'],['history','Location history'],['geofence','Geofences'],['visits','Visit analytics'],['reports','Reports'],['sync','Sync monitor'],['notify','Notifications'],['settings','Settings & profile']];
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const fmt=t=>t?new Date(+t).toLocaleString('en-GB',{timeZone:'Asia/Dhaka',hour12:false}):'–';
-const day=t=>new Date(+t).toLocaleDateString('en-CA',{timeZone:'Asia/Dhaka'});
-const ago=t=>{if(!t)return'–';let m=Math.round((Date.now()-t)/6e4);return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' d ago'};
-const gm=(a,b)=>`https://www.google.com/maps?q=${a},${b}`;
-const num=(v,d=1)=>v==null||isNaN(v)?'–':(+v).toFixed(d);
-const hv=(a,b)=>{const R=6371000,r=x=>x*Math.PI/180,dl=r(b.latitude-a.latitude),dn=r(b.longitude-a.longitude),x=Math.sin(dl/2)**2+Math.cos(r(a.latitude))*Math.cos(r(b.latitude))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(x))};
-const toast=m=>{const t=$('#toast');t.textContent=m;t.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>t.style.display='none',3000)};
-const safe=(n,f)=>{try{const r=f();if(r&&r.catch)r.catch(e=>{console.error(n,e);toast(n+': '+e.message)})}catch(e){console.error(n,e);toast(n+': '+e.message)}};
-const kpi=(l,v)=>`<div class="kpi"><small>${l}</small><b>${v}</b></div>`;
-const rowsOf=id=>S.rows.filter(r=>r.device_id===id);
-const asc=id=>rowsOf(id).slice().sort((a,b)=>a.recorded_at-b.recorded_at);
-const cur=()=>S.devs.find(d=>d.device_id===S.cur);
-const log=(a,r,d)=>db.from('visit_audit_logs').insert({admin_email:S.user,action_type:a,target_ref:r,details:d}).then(()=>{});
-const dist=p=>p.reduce((s,x,i)=>i?s+hv(p[i-1],x):s,0)/1000;
-function mk(id){if(S.maps[id])return S.maps[id];const m=L.map(id).setView([23.8,90.4],11);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© OpenStreetMap'}).addTo(m);m.g=L.layerGroup().addTo(m);return S.maps[id]=m}
+// =========================================================================
+// ORBIT INTELLIGENCE CRM — COMPLETE PRODUCTION APPLICATION (app.js)
+// Single Supabase Instance | OSRM Road-Snapping | All 11 Modules Active
+// =========================================================================
 
-/* data */
-async function loadAll(){
- let all=[];for(let i=0;i<5;i++){const{data,error}=await db.from('device_locations').select('*').order('recorded_at',{ascending:false}).range(i*1000,i*1000+999);if(error)throw error;all=all.concat(data);if(data.length<1000)break}
- S.rows=all;const m={};all.forEach(r=>{if(!m[r.device_id])m[r.device_id]=r});S.devs=Object.values(m);
- const[c,z,a,p,g]=await Promise.all([db.from('device_controls').select('*'),db.from('geofences').select('*'),db.from('geofence_alerts').select('*').order('created_at',{ascending:false}).limit(500),db.from('visit_places').select('*'),db.from('ignored_stops').select('*')]);
- S.ctrl={};(c.data||[]).forEach(x=>S.ctrl[x.device_id]=x);S.zones=z.data||[];S.alerts=a.data||[];S.places=p.data||[];S.ign=g.data||[];
- const sel=$('#dev');sel.innerHTML=S.devs.map(d=>`<option value="${esc(d.device_id)}">${esc(d.device_name||d.device_id)}</option>`).join('')||'<option value="">No devices</option>';
- if(!S.devs.find(d=>d.device_id===S.cur))S.cur=S.devs[0]?.device_id||'';sel.value=S.cur;
- const u=S.alerts.filter(x=>!x.is_read).length;$('#badge').textContent=u;$('#badge').hidden=!u;
+const SUPABASE_URL = "https://kmpmwsqljcnbuuttuide.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_0-6LGSWXEdOckKggatevKg_nBrBsEs3";
+
+// 1. SINGLETON SUPABASE CLIENT (PREVENTS MULTIPLE GOTRUECLIENT WARNINGS)
+if (!window.orbitDB && window.supabase) {
+  window.orbitDB = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: {
+      persistSession: true,
+      storage: window.sessionStorage
+    }
+  });
 }
-async function loadSettings(){const{data}=await db.from('crm_settings').select('*').eq('admin_email',S.user).maybeSingle();if(data)Object.assign(S.set,data);
- $('#s1').value=S.set.auto_refresh_sec;$('#s2').value=S.set.offline_threshold_min;$('#s3').value=S.set.stop_radius_m;$('#s4').value=S.set.stop_min_duration_min;$('#dn').value=S.set.display_name||'';
- clearInterval(S.iv);S.iv=setInterval(()=>refresh(true),Math.max(10,S.set.auto_refresh_sec)*1000)}
-async function refresh(quiet){try{await loadAll();renderTab();if(!quiet)toast('Synced')}catch(e){console.error(e);toast('Sync failed: '+e.message)}}
+const db = window.orbitDB;
 
-/* nav */
-function switchTab(t){S.tab=t;TABS.forEach(([k])=>{$('#t-'+k).hidden=k!==t});$$('#side a').forEach(a=>a.classList.toggle('on',a.dataset.t===t));$('#side').classList.remove('open');renderTab();setTimeout(()=>Object.values(S.maps).forEach(m=>m.invalidateSize()),150)}
-function renderTab(){const R={overview,live,route,history,geofence,visits,reports,sync,notify,settings:()=>{}};safe(S.tab,()=>R[S.tab]())}
-window.switchTab=switchTab;
+// Centralized Application State
+const state = {
+  user: null,
+  records: [],
+  controls: [],
+  geofences: [],
+  alerts: [],
+  settings: null,
+  activeDeviceId: null,
+  activeTab: "overview",
+  historyPage: 1,
+  historyPageSize: 25,
+  playbackPoints: [],
+  playbackIndex: 0,
+  playbackPlaying: false,
+  playbackSpeed: 1,
+  selectedGeoCoords: [22.70601, 90.37114] // Default: Barishal
+};
 
-/* overview */
-const online=d=>Date.now()-d.recorded_at<S.set.offline_threshold_min*6e4;
-function overview(){const d=cur(),on=S.devs.filter(online).length;
- $('#kpis').innerHTML=kpi('Total devices',S.devs.length)+kpi('Online',on)+kpi('Offline',S.devs.length-on)+kpi('Speed',d?num(d.speed_kmh)+' km/h':'–')+kpi('Battery',d?(d.battery_percent??'–')+'%':'–')+kpi('Last update',d?ago(d.recorded_at):'–');
- const m=mk('m1');m.g.clearLayers();
- if(d){const pts=asc(d.device_id).filter(r=>r.recorded_at>Date.now()-6*36e5).map(r=>[r.latitude,r.longitude]);
-  if(pts.length>1)L.polyline(pts,{color:'#22D3EE',weight:4}).addTo(m.g);
-  L.marker([d.latitude,d.longitude],{icon:L.divIcon({className:'',html:'<div class="pulse"></div>',iconSize:[16,16],iconAnchor:[8,8]})}).addTo(m.g);if(!m.done){m.setView([d.latitude,d.longitude],15);m.done=1}
-  $('#info').innerHTML=`<p><b>${esc(d.device_name||d.device_id)}</b><br><small>${esc(d.device_id)}</small></p><p>${num(d.latitude,5)}, ${num(d.longitude,5)} · ±${num(d.accuracy_meters,0)} m<br>${esc(d.movement_type||'–')} · ${esc(d.device_model||'')} · Android ${esc(d.android_version||'–')}<br>${esc(d.network_type||'')}</p><a target="_blank" rel="noopener" href="${gm(d.latitude,d.longitude)}">Open in Google Maps</a>`;
-  const c=S.ctrl[d.device_id];$('#trk').checked=c?c.tracking_enabled!==false:true;$('#mode').value=c?.tracking_mode||'AUTO'}
- else $('#info').textContent='No device data yet.'}
-async function setCtrl(extra){const d=cur();if(!d)return;const{error}=await db.from('device_controls').upsert({device_id:d.device_id,tracking_enabled:$('#trk').checked,tracking_mode:$('#mode').value,force_ping:false,updated_at:new Date().toISOString(),...extra});if(error)return toast(error.message);S.ctrl[d.device_id]={device_id:d.device_id,tracking_enabled:$('#trk').checked,tracking_mode:$('#mode').value};toast('Command sent');log('CONTROL',d.device_id,JSON.stringify(extra||{}))}
-function goLive(id='m1'){const d=cur(),m=S.maps[id];if(d&&m)m.setView([d.latitude,d.longitude],16)}window.goLive=goLive;
-function live(){const d=cur(),m=mk('m2');m.g.clearLayers();if(!d)return;L.marker([d.latitude,d.longitude],{icon:L.divIcon({className:'',html:'<div class="pulse"></div>',iconSize:[16,16],iconAnchor:[8,8]})}).addTo(m.g).bindPopup(esc(d.device_name||d.device_id));if(!m.done){m.setView([d.latitude,d.longitude],15);m.done=1}}
+// Map, Chart & Timer References
+const refs = {
+  liveMap: null,
+  fullMap: null,
+  routeMap: null,
+  geoMap: null,
+  liveMarker: null,
+  fullMarker: null,
+  liveRouteLine: null,
+  fullRouteLine: null,
+  routeLayer: null,
+  movingMarker: null,
+  geoMarker: null,
+  geoCircle: null,
+  biTrendChart: null,
+  realtimeChannel: null,
+  syncInterval: null,
+  playbackInterval: null,
+  idleTimeout: null
+};
 
-/* route */
-const PB={i:0,t:null,pts:[]};
-async function snap(p){try{const step=Math.ceil(p.length/80),s=p.filter((_,i)=>i%step===0);if(s.length<2)return null;const r=await fetch('https://router.project-osrm.org/route/v1/driving/'+s.map(x=>x.longitude+','+x.latitude).join(';')+'?overview=full&geometries=geojson');const j=await r.json();return j.routes?.[0]?.geometry.coordinates.map(c=>[c[1],c[0]])}catch{return null}}
-async function route(){const d=cur(),m=mk('m3');m.g.clearLayers();stop();if(!d)return;
- const v=$('#rr').value;let a=asc(d.device_id),f,t=Infinity;
- if(v==='c'){f=$('#rf').value?new Date($('#rf').value).getTime():0;t=$('#rt').value?new Date($('#rt').value).getTime()+864e5:Infinity}else f=Date.now()-v*36e5;
- const p=a.filter(r=>r.recorded_at>=f&&r.recorded_at<=t);PB.pts=p;PB.i=0;$('#sl').max=Math.max(0,p.length-1);$('#sl').value=0;
- if(!p.length){$('#rs').innerHTML='<p>No GPS points in this range.</p>';$('#pi').textContent='';return}
- const raw=p.map(r=>[r.latitude,r.longitude]),sn=await snap(p),line=sn||raw;
- L.polyline(line,{color:'#04243a',weight:9,opacity:.9}).addTo(m.g);L.polyline(line,{color:'#22D3EE',weight:5}).addTo(m.g);
- const st=Math.ceil(p.length/12);p.forEach((r,i)=>{if(i&&i%st===0){const b=Math.atan2(r.longitude-p[i-1].longitude,r.latitude-p[i-1].latitude)*180/Math.PI;L.marker(raw[i],{icon:L.divIcon({className:'',html:`<div style="transform:rotate(${b-90}deg);color:#22D3EE;font-size:16px">➤</div>`,iconSize:[16,16],iconAnchor:[8,8]})}).addTo(m.g)}
-  if(r.speed_kmh>180||r.accuracy_meters>100)L.circleMarker(raw[i],{radius:5,color:'#f59e0b'}).addTo(m.g).bindPopup('Outlier: '+num(r.speed_kmh,0)+' km/h, ±'+num(r.accuracy_meters,0)+' m')});
- L.circleMarker(raw[0],{radius:9,color:'#16a34a',fillOpacity:1}).addTo(m.g).bindTooltip('START',{permanent:true});L.circleMarker(raw[raw.length-1],{radius:9,color:'#dc2626',fillOpacity:1}).addTo(m.g).bindTooltip('END',{permanent:true});
- PB.puck=L.circleMarker(raw[0],{radius:7,color:'#fff',fillColor:'#22D3EE',fillOpacity:1}).addTo(m.g);m.fitBounds(L.latLngBounds(raw).pad(.1));
- let mv=0;for(let i=1;i<p.length;i++){const g=p[i].recorded_at-p[i-1].recorded_at;if(p[i].speed_kmh>1&&g<6e5)mv+=g}
- const sp=p.map(r=>r.speed_kmh||0);
- $('#rs').innerHTML=kpi('Distance',num(dist(p),2)+' km')+kpi('Avg speed',num(sp.reduce((x,y)=>x+y,0)/sp.length)+' km/h')+kpi('Max speed',num(Math.max(...sp))+' km/h')+kpi('Moving time',Math.round(mv/6e4)+' min')+kpi('GPS points',p.length)+kpi('First',fmt(p[0].recorded_at))+kpi('Last',fmt(p[p.length-1].recorded_at));show(0)}
-function show(i){const r=PB.pts[i];if(!r)return;PB.i=i;$('#sl').value=i;PB.puck.setLatLng([r.latitude,r.longitude]);$('#pi').textContent=`${fmt(r.recorded_at)} · ${num(r.speed_kmh)} km/h · Point ${i+1} / ${PB.pts.length}`}
-function stop(){clearInterval(PB.t);PB.t=null;$('#pp').textContent='Play'}
-function play(){if(PB.t)return stop();if(PB.i>=PB.pts.length-1)PB.i=0;$('#pp').textContent='Pause';PB.t=setInterval(()=>{if(PB.i>=PB.pts.length-1)return stop();show(PB.i+1)},700/$('#sp').value)}
+// =========================================================================
+// 2. STARTUP & EVENT LISTENER BINDING
+// =========================================================================
+document.addEventListener("DOMContentLoaded", async () => {
+  startBDClock();
+  bindStaticEventListeners();
+  setupIdleAutoLock();
 
-/* history */
-let HP=1,HR=[];
-function history(){const d=cur();if(!d){$('#ht').innerHTML='';return}
- const a=asc(d.device_id).map((r,i,x)=>{const f=[],p=x[i-1];if(p&&p.latitude===r.latitude&&p.longitude===r.longitude&&p.recorded_at===r.recorded_at)f.push('Duplicate');if(r.accuracy_meters>100)f.push('Low accuracy');if(p&&r.recorded_at-p.recorded_at>9e5)f.push('Sync gap');if(!(Math.abs(r.latitude)<=90&&Math.abs(r.longitude)<=180)||(!r.latitude&&!r.longitude))f.push('Invalid coords');return{...r,f}});
- const q=$('#hs').value.trim().toLowerCase(),pr=$('#hp').value,mt=$('#hm').value,now=new Date(),t0=new Date(now.getFullYear(),now.getMonth(),now.getDate()).getTime();
- let r=a.filter(x=>(!mt||x.movement_type===mt)&&(!q||(x.device_name||'').toLowerCase().includes(q)||(x.latitude+', '+x.longitude).includes(q)));
- if(pr==='t')r=r.filter(x=>x.recorded_at>=t0);else if(pr==='y')r=r.filter(x=>x.recorded_at>=t0-864e5&&x.recorded_at<t0);else if(pr!=='0')r=r.filter(x=>x.recorded_at>Date.now()-pr*864e5);
- r.sort((x,y)=>$('#ho').value==='a'?x.recorded_at-y.recorded_at:y.recorded_at-x.recorded_at);HR=r;
- const mv=r.filter(x=>x.speed_kmh>1),c=t=>r.filter(x=>x.movement_type===t).length,ac=r.filter(x=>x.accuracy_meters!=null),bt=r.filter(x=>x.battery_percent!=null),sc=r.slice().sort((x,y)=>x.recorded_at-y.recorded_at);
- const fq=sc.length>1?Math.round((sc[sc.length-1].recorded_at-sc[0].recorded_at)/6e4/(sc.length-1)*10)/10+' min':'–';
- $('#hk').innerHTML=kpi('Records',r.length)+kpi('Distance',num(dist(sc),2)+' km')+kpi('Avg moving speed',num(mv.reduce((s,x)=>s+x.speed_kmh,0)/(mv.length||1))+' km/h')+kpi('Avg accuracy',num(ac.reduce((s,x)=>s+x.accuracy_meters,0)/(ac.length||1),0)+' m')+kpi('Walking',c('WALKING'))+kpi('In vehicle',c('IN_VEHICLE'))+kpi('Still',c('STILL'))+kpi('Max speed',num(Math.max(0,...r.map(x=>x.speed_kmh||0)))+' km/h')+kpi('Avg battery',num(bt.reduce((s,x)=>s+x.battery_percent,0)/(bt.length||1),0)+'%')+kpi('Interval',fq);
- const z=+$('#hz').value,pages=Math.max(1,Math.ceil(r.length/z));HP=Math.min(HP,pages);
- $('#ht').innerHTML='<tr><th>Time</th><th>Position</th><th>Speed</th><th>±m</th><th>Move</th><th>Bat</th><th>Flags</th></tr>'+r.slice((HP-1)*z,HP*z).map(x=>`<tr><td>${fmt(x.recorded_at)}</td><td><a target="_blank" rel="noopener" href="${gm(x.latitude,x.longitude)}">${num(x.latitude,5)}, ${num(x.longitude,5)}</a></td><td>${num(x.speed_kmh)}</td><td>${num(x.accuracy_meters,0)}</td><td>${esc(x.movement_type||'')}</td><td>${x.battery_percent??''}</td><td>${x.f.map(f=>`<span class="tag">${f}</span>`).join('')}</td></tr>`).join('');
- $('#hpg').textContent=`Page ${HP} / ${pages}`}
-function csv(name,head,rows){const b=new Blob([[head,...rows].map(r=>r.map(c=>'"'+String(c??'').replace(/"/g,'""')+'"').join(',')).join('\n')],{type:'text/csv'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;a.click()}
+  if (!db) {
+    showToast("Supabase library failed to load.", true);
+    return;
+  }
 
-/* geofence */
-let GC=null,GK=null;
-function setCenter(lat,lng){const m=S.maps.m4;GC=[lat,lng];$('#gl').value=lat.toFixed(6)+', '+lng.toFixed(6);GK&&m.removeLayer(GK);GK=L.circle(GC,{radius:+$('#gr').value,color:'#22D3EE'}).addTo(m)}
-function geofence(){const m=mk('m4');if(!m.bound){m.on('click',e=>setCenter(e.latlng.lat,e.latlng.lng));m.bound=1}m.g.clearLayers();
- S.zones.filter(z=>z.device_id===S.cur).forEach(z=>L.circle([z.latitude,z.longitude],{radius:z.radius_meters,color:'#0891B2'}).addTo(m.g));
- $('#gz').innerHTML=S.zones.filter(z=>z.device_id===S.cur).map(z=>`<div class="row"><a href="#" data-z="${z.id}">${esc(z.name)} (${z.radius_meters} m)</a><button class="btn sm danger" data-dz="${z.id}">Delete</button></div>`).join('')||'<p>No zones for this device. Click the map to set a center.</p>'}
-async function deleteGeofenceZone(id){if(!confirm('Delete this zone?'))return;const{error}=await db.from('geofences').delete().eq('id',id);if(error)return toast(error.message);log('DELETE_ZONE',id,'');await refresh(true)}window.deleteGeofenceZone=deleteGeofenceZone;
-function zoneReport(id){const z=S.zones.find(x=>x.id==id);if(!z)return;const m=S.maps.m4;m.setView([z.latitude,z.longitude],15);
- const al=S.alerts.filter(a=>a.zone_name===z.name&&a.device_id===z.device_id).slice(0,15),ins=rowsOf(z.device_id).filter(r=>hv(r,z)<=z.radius_meters).slice(0,15);
- $('#ga').innerHTML=`<h3>${esc(z.name)} activity</h3>`+(al.map(a=>`<p>${a.event_type==='ENTERED'?'🟢':'🔴'} ${a.event_type} · ${fmt(new Date(a.created_at))}</p>`).join('')||'<p>No enter/exit alerts yet.</p>')+`<h3>Inside zone (${ins.length})</h3>`+ins.map(r=>`<p>${fmt(r.recorded_at)} · <a target="_blank" rel="noopener" href="${gm(r.latitude,r.longitude)}">map</a></p>`).join('')}
+  try {
+    const { data, error } = await db.auth.getSession();
+    if (error) throw error;
+    if (data && data.session) {
+      await unlockDashboard(data.session.user);
+    }
+  } catch (err) {
+    console.error("[ORBIT Auth] Session check error:", err.message);
+  }
+});
 
-/* visits */
-function findStops(rs,rad,min){const o=[];let i=0;while(i<rs.length){const a=rs[i];let j=i+1;while(j<rs.length&&hv(a,rs[j])<=rad)j++;const dur=(rs[j-1].recorded_at-a.recorded_at)/6e4;if(j-i>1&&dur>=min){const c=rs.slice(i,j);o.push({lat:c.reduce((s,x)=>s+x.latitude,0)/c.length,lng:c.reduce((s,x)=>s+x.longitude,0)/c.length,arr:a.recorded_at,dep:rs[j-1].recorded_at,dur});i=j}else i++}return o}
-let VS=[];
-function visits(){const d=cur();if(!d){$('#vc').innerHTML='';return}
- const ig=new Set(S.ign.filter(x=>x.device_id===d.device_id).map(x=>x.stop_signature));
- VS=findStops(asc(d.device_id),S.set.stop_radius_m,S.set.stop_min_duration_min).map(s=>({...s,sig:d.device_id+'|'+s.arr,key:s.lat.toFixed(4)+','+s.lng.toFixed(4)})).filter(s=>!ig.has(s.sig));
- const seen={};VS.forEach(s=>{s.rep=seen[s.key]?1:0;seen[s.key]=1;s.pl=S.places.find(p=>p.device_id===d.device_id&&p.place_key===s.key)});
- const tot=VS.reduce((a,s)=>a+s.dur,0),uq=Object.keys(seen).length;
- $('#vk').innerHTML=kpi('Total stops',VS.length)+kpi('Total stay',Math.floor(tot/60)+'h '+Math.round(tot%60)+'m')+kpi('Unique places',uq)+kpi('Repeat visits',VS.filter(s=>s.rep).length);
- const by={};VS.slice().reverse().forEach(s=>(by[day(s.arr)]=by[day(s.arr)]||[]).push(s));
- $('#vc').innerHTML=Object.entries(by).map(([k,v])=>`<h3>${k}</h3>`+v.map(s=>`<div class="visit"><b>${s.pl?.is_bookmarked?'★ ':''}${esc(s.pl?.custom_name||'Unnamed place')} <span class="tag">${s.rep?'Repeat':'First'}</span>${s.pl?`<span class="tag">${esc(s.pl.category||'Other')}</span>`:''}</b>
- <span>${fmt(s.arr)} → ${fmt(s.dep)} · ${Math.round(s.dur)} min</span><span>${esc(s.pl?.notes||'')}</span>
- <span><a target="_blank" rel="noopener" href="${gm(s.lat,s.lng)}">${num(s.lat,5)}, ${num(s.lng,5)}</a></span>
- <span class="tools"><button class="btn sm" data-ve="${s.sig}">Edit</button><button class="btn sm" data-vb="${s.sig}">Bookmark</button><button class="btn sm danger" data-vi="${s.sig}">Ignore</button></span></div>`).join('')).join('')||'<p>No stops found yet (needs a device to stay within '+S.set.stop_radius_m+' m for '+S.set.stop_min_duration_min+'+ min).</p>'}
-async function savePlace(s,ch){const d=S.cur,p=s.pl||{},row={device_id:d,place_key:s.key,custom_name:p.custom_name||'',category:p.category||'Other',notes:p.notes||'',is_bookmarked:!!p.is_bookmarked,latitude:s.lat,longitude:s.lng,updated_at:new Date().toISOString(),...ch};
- const{error}=p.id?await db.from('visit_places').update(row).eq('id',p.id):await db.from('visit_places').insert(row);if(error)return toast(error.message);log('PLACE_UPDATE',s.key,'');await refresh(true)}
+function bindStaticEventListeners() {
+  document.getElementById("login-form")?.addEventListener("submit", handleAdminLogin);
 
-/* reports */
-const CH={};
-function chart(id,cfg){CH[id]&&CH[id].destroy();CH[id]=new Chart($('#'+id),cfg)}
-async function reports(){const days=+$('#rd').value,f=Date.now()-days*864e5,rs=S.rows.filter(r=>r.recorded_at>=f&&(!S.cur||r.device_id===S.cur)),all=S.rows.filter(r=>r.recorded_at>=f);
- const al=S.alerts.filter(a=>new Date(a.created_at)>=f),on=S.devs.filter(online).length;
- $('#rk').innerHTML=kpi('Records',rs.length)+kpi('Distance',num(dist(rs.slice().sort((a,b)=>a.recorded_at-b.recorded_at)),1)+' km')+kpi('Geofence events',al.length)+kpi('Online devices',on+' / '+S.devs.length);
- const dd={};rs.forEach(r=>dd[day(r.recorded_at)]=(dd[day(r.recorded_at)]||0)+1);const ks=Object.keys(dd).sort();
- chart('c1',{type:'line',data:{labels:ks,datasets:[{label:'GPS records',data:ks.map(k=>dd[k]),borderColor:'#0891B2',backgroundColor:'#0891B233',fill:true,tension:.3}]}});
- const dv={};all.forEach(r=>dv[r.device_name||r.device_id]=(dv[r.device_name||r.device_id]||0)+1);
- chart('c2',{type:'bar',data:{labels:Object.keys(dv),datasets:[{label:'Records',data:Object.values(dv),backgroundColor:'#0891B2'}]}});
- chart('c3',{type:'doughnut',data:{labels:['Online','Offline'],datasets:[{data:[on,S.devs.length-on],backgroundColor:['#0891B2','#cbd5e1']}]}});
- const ad={};al.forEach(a=>{const k=day(new Date(a.created_at));ad[k]=ad[k]||{ENTERED:0,EXITED:0};ad[k][a.event_type]++});const ak=Object.keys(ad).sort();
- chart('c4',{type:'bar',data:{labels:ak,datasets:['ENTERED','EXITED'].map((t,i)=>({label:t,data:ak.map(k=>ad[k][t]),backgroundColor:i?'#94a3b8':'#0891B2'}))}});
- const{data}=await db.from('visit_audit_logs').select('*').order('created_at',{ascending:false}).limit(30);
- $('#au').innerHTML='<tr><th>Time</th><th>Admin</th><th>Action</th><th>Target</th></tr>'+(data||[]).map(a=>`<tr><td>${fmt(new Date(a.created_at))}</td><td>${esc(a.admin_email)}</td><td>${esc(a.action_type)}</td><td>${esc(a.target_ref)}</td></tr>`).join('')}
+  const menuBtn = document.getElementById("mobile-menu-btn");
+  const sidebar = document.getElementById("app-sidebar");
+  if (menuBtn && sidebar) {
+    menuBtn.addEventListener("click", () => sidebar.classList.toggle("drawer-open"));
+  }
 
-/* sync, notify */
-function sync(){$('#st').innerHTML='<tr><th>Device</th><th>Status</th><th>Last sync</th><th>Records</th><th>Battery</th></tr>'+S.devs.map(d=>`<tr><td>${esc(d.device_name||d.device_id)}</td><td class="${online(d)?'on-dot':'off-dot'}">${online(d)?'● Online':'● Offline'}</td><td>${fmt(d.recorded_at)} (${ago(d.recorded_at)})</td><td>${rowsOf(d.device_id).length}</td><td>${d.battery_percent??'–'}%</td></tr>`).join('')}
-function notify(){$('#nl').innerHTML=S.alerts.map(a=>`<div class="row" style="opacity:${a.is_read?.55:1}"><span>${a.event_type==='ENTERED'?'🟢':'🔴'} <b>${esc(a.zone_name)}</b> ${a.event_type} · ${fmt(new Date(a.created_at))} · <a target="_blank" rel="noopener" href="${gm(a.latitude,a.longitude)}">map</a></span><span>${a.is_read?'':`<button class="btn sm" data-ar="${a.id}">Mark read</button> `}<button class="btn sm danger" data-ad="${a.id}">Delete</button></span></div>`).join('')||'<p>No alerts yet.</p>'}
+  document.querySelectorAll(".nav-btn[data-tab]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      switchTab(btn.dataset.tab);
+      if (sidebar) sidebar.classList.remove("drawer-open");
+    });
+  });
 
-/* auth */
-async function logoutAdmin(){await db.auth.signOut();location.reload()}window.logoutAdmin=logoutAdmin;
-async function start(user){S.user=user.email;$('#login').hidden=true;$('#app').hidden=false;$('#who').textContent=user.email;
- $('#side').innerHTML=TABS.map(([k,l])=>`<a data-t="${k}">${l}</a>`).join('');
- try{await loadSettings();await loadAll()}catch(e){toast('Load failed: '+e.message)}switchTab('overview');
- const idle=()=>{clearTimeout(S.idle);S.idle=setTimeout(logoutAdmin,3e5)};['click','keydown','mousemove','touchstart'].forEach(e=>addEventListener(e,idle,{passive:true}));idle();
- setInterval(()=>$('#clock').textContent='Dhaka '+new Date().toLocaleTimeString('en-GB',{timeZone:'Asia/Dhaka',hour12:false}),1000)}
+  document.getElementById("device-selector")?.addEventListener("change", onDeviceSelected);
 
-/* bindings */
-document.addEventListener('DOMContentLoaded',async()=>{
- $('#lf').addEventListener('submit',async e=>{e.preventDefault();$('#lerr').textContent='';const{data,error}=await db.auth.signInWithPassword({email:$('#em').value.trim(),password:$('#pw').value});
-  if(error)return $('#lerr').textContent=error.message;if(data.user.email!==ADMIN){await db.auth.signOut();return $('#lerr').textContent='This account is not authorized.'}start(data.user)});
- $('#side').addEventListener('click',e=>{const a=e.target.closest('a');a&&switchTab(a.dataset.t)});
- $('#burger').onclick=()=>$('#side').classList.toggle('open');$('#bell').onclick=()=>switchTab('notify');
- $('#dev').onchange=e=>{S.cur=e.target.value;Object.values(S.maps).forEach(m=>m.done=0);renderTab()};
- $('#refresh').onclick=()=>refresh();
- $('#q').addEventListener('keydown',e=>{if(e.key!=='Enter')return;const v=e.target.value.trim(),ll=v.match(/^(-?\d+(\.\d+)?)\s*,\s*(-?\d+(\.\d+)?)$/);
-  if(ll){switchTab('live');S.maps.m2.setView([+ll[1],+ll[3]],16);L.marker([+ll[1],+ll[3]]).addTo(S.maps.m2.g)}else{const d=S.devs.find(d=>(d.device_name||'').toLowerCase().includes(v.toLowerCase())||d.device_id.toLowerCase()===v.toLowerCase());d?($('#dev').value=S.cur=d.device_id,renderTab()):toast('No match')}});
- $$('[data-live]').forEach(b=>b.onclick=()=>goLive(b.dataset.live));
- $('#fs').onclick=()=>{const m=$('#m2');m.classList.toggle('full');setTimeout(()=>S.maps.m2.invalidateSize(),100)};
- addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#m2').classList.contains('full'))$('#fs').click()});
- $('#trk').onchange=()=>setCtrl();$('#mode').onchange=()=>setCtrl();$('#ping').onclick=()=>setCtrl({force_ping:true});
- $('#del').onclick=async()=>{const d=cur();if(!d||!confirm('Delete '+(d.device_name||d.device_id)+' and all its location data? This cannot be undone.'))return;
-  await db.from('device_locations').delete().eq('device_id',d.device_id);await db.from('device_controls').delete().eq('device_id',d.device_id);log('DELETE_DEVICE',d.device_id,'');await refresh(true)};
- $('#rr').onchange=()=>{const c=$('#rr').value==='c';$('#rf').hidden=$('#rt').hidden=!c;route()};$('#rf').onchange=$('#rt').onchange=route;
- $('#pp').onclick=play;$('#rp').onclick=()=>{stop();show(0);play()};$('#sl').oninput=e=>show(+e.target.value);$('#sp').onchange=()=>{if(PB.t){stop();play()}};
- ['#hs','#hp','#hm','#ho','#hz'].forEach(s=>$(s).addEventListener('input',()=>{HP=1;history()}));
- $('#hx').onclick=()=>{$('#hs').value='';$('#hp').value='0';$('#hm').value='';$('#ho').value='d';HP=1;history()};
- $('#hpv').onclick=()=>{HP=Math.max(1,HP-1);history()};$('#hnx').onclick=()=>{HP++;history()};
- $('#hc').onclick=()=>csv('location-history.csv',['time','device','lat','lng','speed_kmh','accuracy_m','movement','battery'],HR.map(r=>[new Date(r.recorded_at).toISOString(),r.device_name,r.latitude,r.longitude,r.speed_kmh,r.accuracy_meters,r.movement_type,r.battery_percent]));
- $('#gr').onchange=()=>GK&&GK.setRadius(+$('#gr').value);
- $('#gl').onchange=()=>{const m=$('#gl').value.match(/(-?\d+(\.\d+)?)\s*,\s*(-?\d+(\.\d+)?)/);if(m){setCenter(+m[1],+m[3]);S.maps.m4.setView(GC,15)}};
- $('#gb').onclick=async()=>{const q=$('#gs').value.trim();if(!q)return;try{const j=await (await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q='+encodeURIComponent(q))).json();j[0]?(setCenter(+j[0].lat,+j[0].lon),S.maps.m4.setView(GC,15)):toast('Place not found')}catch{toast('Search failed')}};
- $('#gsv').onclick=async()=>{if(!GC||!S.cur||!$('#gn').value.trim())return toast('Pick a spot, enter a name');const{error}=await db.from('geofences').insert({device_id:S.cur,name:$('#gn').value.trim(),latitude:GC[0],longitude:GC[1],radius_meters:+$('#gr').value,notify_enter:true,notify_exit:true});if(error)return toast(error.message);log('ADD_ZONE',$('#gn').value,'');$('#gn').value='';await refresh(true)};
- $('#gz').addEventListener('click',e=>{const a=e.target.closest('[data-z]'),b=e.target.closest('[data-dz]');if(a){e.preventDefault();zoneReport(a.dataset.z)}if(b)deleteGeofenceZone(b.dataset.dz)});
- $('#vc').addEventListener('click',async e=>{const b=e.target.closest('button');if(!b)return;const sig=b.dataset.ve||b.dataset.vb||b.dataset.vi,s=VS.find(x=>x.sig===sig);if(!s)return;
-  if(b.dataset.vi){await db.from('ignored_stops').insert({device_id:S.cur,stop_signature:sig});log('IGNORE_STOP',sig,'');return refresh(true)}
-  if(b.dataset.vb)return savePlace(s,{is_bookmarked:!s.pl?.is_bookmarked});
-  const n=prompt('Place name',s.pl?.custom_name||'');if(n===null)return;const c=prompt('Category: Home, Office, School, Hospital, Restaurant, Shopping, Other',s.pl?.category||'Other');const no=prompt('Notes',s.pl?.notes||'');savePlace(s,{custom_name:n,category:c||'Other',notes:no||''})});
- $('#vx').onclick=()=>csv('visits.csv',['arrival','departure','minutes','lat','lng','place'],VS.map(s=>[fmt(s.arr),fmt(s.dep),Math.round(s.dur),s.lat,s.lng,s.pl?.custom_name||'']));
- $('#rd').onchange=reports;$('#rx').onclick=()=>csv('report.csv',['day','records'],Object.entries(S.rows.filter(r=>r.recorded_at>Date.now()-$('#rd').value*864e5).reduce((o,r)=>(o[day(r.recorded_at)]=(o[day(r.recorded_at)]||0)+1,o),{})));
- $('#nl').addEventListener('click',async e=>{const r=e.target.closest('[data-ar]'),d=e.target.closest('[data-ad]');if(r)await db.from('geofence_alerts').update({is_read:true}).eq('id',r.dataset.ar);if(d)await db.from('geofence_alerts').delete().eq('id',d.dataset.ad);(r||d)&&refresh(true)});
- $('#mar').onclick=async()=>{await db.from('geofence_alerts').update({is_read:true}).eq('is_read',false);refresh(true)};
- $('#sf').addEventListener('submit',async e=>{e.preventDefault();const v={admin_email:S.user,auto_refresh_sec:+$('#s1').value,offline_threshold_min:+$('#s2').value,stop_radius_m:+$('#s3').value,stop_min_duration_min:+$('#s4').value,updated_at:new Date().toISOString()};const{error}=await db.from('crm_settings').upsert(v);if(error)return toast(error.message);Object.assign(S.set,v);loadSettings();toast('Settings saved')});
- $('#dnb').onclick=async()=>{const{error}=await db.from('crm_settings').upsert({admin_email:S.user,display_name:$('#dn').value,updated_at:new Date().toISOString()});toast(error?error.message:'Name updated')};
- $('#npb').onclick=async()=>{const{error}=await db.auth.updateUser({password:$('#np').value});toast(error?error.message:'Password changed');$('#np').value=''};
- $('#out').onclick=logoutAdmin;
- const{data}=await db.auth.getSession();if(data.session&&data.session.user.email===ADMIN)start(data.session.user)});
-})();
+  document.getElementById("topbar-refresh-btn")?.addEventListener("click", async () => {
+    await fetchAllData();
+    showToast("Telemetry refreshed");
+  });
+
+  document.getElementById("topbar-bell-btn")?.addEventListener("click", () => switchTab("notifications"));
+
+  const globalSearch = document.getElementById("topbar-search-input");
+  if (globalSearch) {
+    globalSearch.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        handleGlobalSearch(globalSearch.value.trim());
+      }
+    });
+  }
+
+  // Live Map & Overview Action Buttons
+  document.getElementById("btn-go-live")?.addEventListener("click", goLive);
+  document.getElementById("btn-center-map")?.addEventListener("click", goLive);
+  document.getElementById("btn-fullmap-golive")?.addEventListener("click", goLive);
+  document.getElementById("btn-fullmap-fullscreen")?.addEventListener("click", () => {
+    toggleMapFullscreen("tab-livemap", refs.fullMap);
+  });
+
+  // Remote Device Controls
+  document.getElementById("ctrl-tracking-enabled")?.addEventListener("change", sendRemoteControlUpdate);
+  document.getElementById("ctrl-tracking-mode")?.addEventListener("change", sendRemoteControlUpdate);
+  document.getElementById("ctrl-ping-btn")?.addEventListener("click", triggerForcePing);
+  document.getElementById("delete-device-btn")?.addEventListener("click", deleteSelectedDevice);
+
+  // Movement Route Playback Controls
+  document.getElementById("route-range-select")?.addEventListener("change", renderMovementRoute);
+  document.getElementById("route-play-btn")?.addEventListener("click", toggleRoutePlayback);
+  document.getElementById("route-replay-btn")?.addEventListener("click", replayRoutePlayback);
+  document.getElementById("route-fullscreen-btn")?.addEventListener("click", () => {
+    toggleMapFullscreen("route-panel-card", refs.routeMap);
+  });
+
+  document.getElementById("route-speed-select")?.addEventListener("change", (e) => {
+    state.playbackSpeed = Number(e.target.value) || 1;
+    if (state.playbackPlaying) {
+      stopPlaybackTimer();
+      startPlaybackTimer();
+    }
+  });
+
+  document.getElementById("route-slider")?.addEventListener("input", (e) => {
+    stopPlaybackTimer();
+    state.playbackIndex = Number(e.target.value) || 0;
+    updatePlaybackMarker();
+  });
+
+  // Location History Filters & Pagination
+  document.getElementById("hist-search-input")?.addEventListener("input", () => {
+    state.historyPage = 1;
+    renderLocationHistory();
+  });
+
+  document.getElementById("hist-movement-filter")?.addEventListener("change", () => {
+    state.historyPage = 1;
+    renderLocationHistory();
+  });
+
+  document.getElementById("hist-prev-btn")?.addEventListener("click", () => {
+    if (state.historyPage > 1) {
+      state.historyPage--;
+      renderLocationHistory();
+    }
+  });
+
+  document.getElementById("hist-next-btn")?.addEventListener("click", () => {
+    state.historyPage++;
+    renderLocationHistory();
+  });
+
+  document.getElementById("hist-export-btn")?.addEventListener("click", exportHistoryCSV);
+
+  // Geofence Manager Controls
+  document.getElementById("geo-search-btn")?.addEventListener("click", searchGeofenceLocation);
+  document.getElementById("geo-save-btn")?.addEventListener("click", saveGeofenceZone);
+
+  const geoRadiusSel = document.getElementById("geo-radius");
+  if (geoRadiusSel) {
+    geoRadiusSel.addEventListener("change", () => {
+      if (refs.geoCircle) refs.geoCircle.setRadius(Number(geoRadiusSel.value) || 200);
+    });
+  }
+
+  // Reports & Analytics Export
+  document.getElementById("bi-export-csv-btn")?.addEventListener("click", exportHistoryCSV);
+  document.getElementById("bi-print-btn")?.addEventListener("click", () => window.print());
+  document.getElementById("bi-range-select")?.addEventListener("change", renderReportsBI);
+
+  // Notifications Actions
+  document.getElementById("notif-mark-read-btn")?.addEventListener("click", markAllNotificationsRead);
+
+  // Settings & Profile Forms
+  document.getElementById("settings-form")?.addEventListener("submit", saveSystemSettings);
+  document.getElementById("profile-form")?.addEventListener("submit", updateAdminProfile);
+  document.getElementById("logout-btn")?.addEventListener("click", logoutAdmin);
+
+  window.addEventListener("resize", invalidateAllMaps);
+}
+
+// =========================================================================
+// 3. AUTHENTICATION & SESSION MANAGEMENT
+// =========================================================================
+async function handleAdminLogin(e) {
+  e.preventDefault();
+  const email = document.getElementById("admin-email")?.value.trim() || "";
+  const password = document.getElementById("admin-password")?.value || "";
+  const errEl = document.getElementById("login-error");
+  const btn = document.getElementById("login-btn");
+
+  if (errEl) errEl.classList.add("hidden");
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = "Authenticating...";
+  }
+
+  try {
+    const { data, error } = await db.auth.signInWithPassword({ email, password });
+    if (error) throw error;
+    await unlockDashboard(data.user);
+  } catch (err) {
+    if (errEl) {
+      errEl.textContent = err.message || "Authentication failed.";
+      errEl.classList.remove("hidden");
+    }
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = "Authenticate & Enter CRM";
+    }
+  }
+}
+
+async function unlockDashboard(user) {
+  state.user = user;
+  document.getElementById("login-screen")?.classList.add("hidden");
+  document.getElementById("dashboard-app")?.classList.remove("hidden");
+
+  setText("admin-email-display", user?.email || "Admin");
+  setText("profile-email-display", user?.email || "Admin");
+
+  initMaps();
+  await fetchAllData();
+  setupRealtimeSubscription();
+  startSyncPolling();
+}
+
+async function logoutAdmin() {
+  if (refs.syncInterval) clearInterval(refs.syncInterval);
+  if (refs.realtimeChannel && db) await db.removeChannel(refs.realtimeChannel);
+  if (db) await db.auth.signOut();
+  location.reload();
+}
+
+function setupIdleAutoLock() {
+  const reset = () => {
+    clearTimeout(refs.idleTimeout);
+    refs.idleTimeout = setTimeout(() => {
+      if (!document.getElementById("dashboard-app")?.classList.contains("hidden")) {
+        logoutAdmin();
+      }
+    }, 5 * 60 * 1000);
+  };
+  ["mousemove", "keydown", "click", "touchstart"].forEach((ev) =>
+    window.addEventListener(ev, reset, { passive: true })
+  );
+  reset();
+}
+
+// =========================================================================
+// 4. GLOBAL NAVIGATION & HANDLERS (INCLUDING goLive)
+// =========================================================================
+function switchTab(tabName) {
+  state.activeTab = tabName;
+  document.querySelectorAll(".tab-panel").forEach((el) => el.classList.add("hidden"));
+  document.getElementById(`tab-${tabName}`)?.classList.remove("hidden");
+
+  document.querySelectorAll(".nav-btn").forEach((btn) => {
+    btn.classList.toggle("nav-active", btn.dataset.tab === tabName);
+  });
+
+  setTimeout(() => {
+    invalidateAllMaps();
+    if (tabName === "route") renderMovementRoute();
+    if (tabName === "reports") renderReportsBI();
+  }, 80);
+}
+
+function goLive() {
+  const targetRecords = getActiveDeviceRecords();
+  if (!targetRecords.length) {
+    showToast("No live GPS coordinates available for this device.", true);
+    return;
+  }
+
+  const latest = targetRecords[0];
+  const coords = [Number(latest.latitude), Number(latest.longitude)];
+
+  if (refs.liveMap) {
+    refs.liveMap.invalidateSize();
+    refs.liveMap.setView(coords, 16, { animate: true });
+    if (refs.liveMarker) refs.liveMarker.openPopup();
+  }
+  if (refs.fullMap) {
+    refs.fullMap.invalidateSize();
+    refs.fullMap.setView(coords, 16, { animate: true });
+    if (refs.fullMarker) refs.fullMarker.openPopup();
+  }
+
+  showToast(`Centered on live position (${coords[0].toFixed(5)}, ${coords[1].toFixed(5)})`);
+}
+
+function toggleMapFullscreen(containerId, mapInstance) {
+  const el = document.getElementById(containerId);
+  if (!el) return;
+  el.classList.toggle("panel-fullscreen");
+  setTimeout(() => {
+    if (mapInstance) mapInstance.invalidateSize();
+  }, 100);
+}
+
+function handleGlobalSearch(query) {
+  if (!query) return;
+  const q = query.toLowerCase();
+  const match = state.records.find(
+    (r) =>
+      (r.device_name || "").toLowerCase().includes(q) ||
+      (r.device_id || "").toLowerCase().includes(q) ||
+      `${r.latitude},${r.longitude}`.includes(q)
+  );
+  if (match) {
+    state.activeDeviceId = match.device_id;
+    const sel = document.getElementById("device-selector");
+    if (sel) sel.value = match.device_id;
+    renderAllModules();
+    goLive();
+  } else {
+    showToast("No matching device or coordinate found.", true);
+  }
+}
+
+function onDeviceSelected() {
+  const sel = document.getElementById("device-selector");
+  if (!sel) return;
+  state.activeDeviceId = sel.value === "ALL" ? null : sel.value;
+  state.historyPage = 1;
+  renderAllModules();
+}
+
+window.goLive = goLive;
+window.switchTab = switchTab;
+window.logoutAdmin = logoutAdmin;
+window.deleteGeofenceZone = deleteGeofenceZone;
+
+// =========================================================================
+// 5. CORE DATA FETCHING & SINGLE REALTIME SUBSCRIPTION
+// =========================================================================
+async function fetchAllData() {
+  if (!db) return;
+  try {
+    const [locRes, ctrlRes, geoRes, alertRes, settingsRes] = await Promise.all([
+      db.from("device_locations").select("*").order("recorded_at", { ascending: false }).limit(600),
+      db.from("device_controls").select("*"),
+      db.from("geofences").select("*").order("created_at", { ascending: false }),
+      db.from("geofence_alerts").select("*").order("created_at", { ascending: false }).limit(100),
+      state.user?.email
+        ? db.from("crm_settings").select("*").eq("admin_email", state.user.email).maybeSingle()
+        : Promise.resolve({ data: null })
+    ]);
+
+    if (locRes.error) console.error("[ORBIT DB] device_locations:", locRes.error.message);
+    if (ctrlRes.error) console.error("[ORBIT DB] device_controls:", ctrlRes.error.message);
+    if (geoRes.error) console.error("[ORBIT DB] geofences:", geoRes.error.message);
+    if (alertRes.error) console.error("[ORBIT DB] geofence_alerts:", alertRes.error.message);
+
+    state.records = locRes.data || [];
+    state.controls = ctrlRes.data || [];
+    state.geofences = geoRes.data || [];
+    state.alerts = alertRes.data || [];
+    if (settingsRes?.data) state.settings = settingsRes.data;
+
+    populateDeviceSelector();
+    renderAllModules();
+  } catch (err) {
+    console.error("[ORBIT DB] fetchAllData error:", err);
+  }
+}
+
+function setupRealtimeSubscription() {
+  if (!db || refs.realtimeChannel) return;
+
+  refs.realtimeChannel = db
+    .channel("orbit-singleton-stream")
+    .on(
+      "postgres_changes",
+      { event: "INSERT", schema: "public", table: "device_locations" },
+      (payload) => {
+        if (payload.new) {
+          state.records.unshift(payload.new);
+          if (state.records.length > 700) state.records.pop();
+          populateDeviceSelector();
+          renderAllModules();
+        }
+      }
+    )
+    .on(
+      "postgres_changes",
+      { event: "INSERT", schema: "public", table: "geofence_alerts" },
+      (payload) => {
+        if (payload.new) {
+          state.alerts.unshift(payload.new);
+          renderNotifications();
+        }
+      }
+    )
+    .subscribe();
+}
+
+function startSyncPolling() {
+  if (refs.syncInterval) clearInterval(refs.syncInterval);
+  const intervalMs = (Number(state.settings?.auto_refresh_sec) || 30) * 1000;
+  refs.syncInterval = setInterval(fetchAllData, intervalMs);
+}
+
+function populateDeviceSelector() {
+  const sel = document.getElementById("device-selector");
+  if (!sel) return;
+
+  const map = new Map();
+  state.records.forEach((r) => {
+    if (r.device_id && !map.has(r.device_id)) map.set(r.device_id, r.device_name || r.device_id);
+  });
+  state.controls.forEach((c) => {
+    if (c.device_id && !map.has(c.device_id)) map.set(c.device_id, c.device_id);
+  });
+
+  const prev = sel.value;
+  sel.innerHTML = `<option value="ALL">All Paired Devices (${map.size})</option>`;
+  map.forEach((name, id) => {
+    const opt = document.createElement("option");
+    opt.value = id;
+    opt.textContent = `${name} (${id})`;
+    sel.appendChild(opt);
+  });
+
+  if (prev && (prev === "ALL" || map.has(prev))) {
+    sel.value = prev;
+  } else if (map.size > 0 && !state.activeDeviceId) {
+    const firstId = Array.from(map.keys())[0];
+    sel.value = firstId;
+    state.activeDeviceId = firstId;
+  }
+}
+
+function getActiveDeviceRecords() {
+  if (!state.activeDeviceId) return state.records;
+  return state.records.filter((r) => r.device_id === state.activeDeviceId);
+}
+
+// =========================================================================
+// 6. MODULE RENDERERS & OSRM ROAD SNAPPING
+// =========================================================================
+function renderAllModules() {
+  safeRun("Overview", renderOverview);
+  safeRun("LiveMap", renderLiveMap);
+  safeRun("MovementRoute", renderMovementRoute);
+  safeRun("LocationHistory", renderLocationHistory);
+  safeRun("GeofenceManager", renderGeofenceManager);
+  safeRun("VisitAnalytics", renderVisitAnalytics);
+  safeRun("ReportsBI", renderReportsBI);
+  safeRun("SyncMonitor", renderSyncMonitor);
+  safeRun("Notifications", renderNotifications);
+  safeRun("SettingsProfile", renderSettingsAndProfile);
+}
+
+function safeRun(moduleName, fn) {
+  try {
+    fn();
+  } catch (err) {
+    console.error(`[ORBIT Module: ${moduleName}] Render error:`, err);
+  }
+}
+
+function initMaps() {
+  if (!window.L) return;
+
+  const tileUrl = "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png";
+  const tileOpts = { maxZoom: 19, attribution: "&copy; OpenStreetMap" };
+
+  if (!refs.liveMap && document.getElementById("live-map")) {
+    refs.liveMap = L.map("live-map").setView(state.selectedGeoCoords, 15);
+    L.tileLayer(tileUrl, tileOpts).addTo(refs.liveMap);
+  }
+
+  if (!refs.fullMap && document.getElementById("full-live-map")) {
+    refs.fullMap = L.map("full-live-map").setView(state.selectedGeoCoords, 15);
+    L.tileLayer(tileUrl, tileOpts).addTo(refs.fullMap);
+  }
+
+  if (!refs.routeMap && document.getElementById("route-map")) {
+    refs.routeMap = L.map("route-map").setView(state.selectedGeoCoords, 15);
+    L.tileLayer(tileUrl, tileOpts).addTo(refs.routeMap);
+    refs.routeLayer = L.layerGroup().addTo(refs.routeMap);
+  }
+
+  if (!refs.geoMap && document.getElementById("geofence-map")) {
+    refs.geoMap = L.map("geofence-map").setView(state.selectedGeoCoords, 15);
+    L.tileLayer(tileUrl, tileOpts).addTo(refs.geoMap);
+    refs.geoMarker = L.marker(state.selectedGeoCoords).addTo(refs.geoMap);
+    refs.geoCircle = L.circle(state.selectedGeoCoords, {
+      color: "#22d3ee",
+      fillColor: "#06b6d4",
+      fillOpacity: 0.2,
+      radius: 200
+    }).addTo(refs.geoMap);
+
+    refs.geoMap.on("click", (e) => {
+      updateGeofenceTarget(e.latlng.lat, e.latlng.lng, "Map Click");
+    });
+  }
+}
+
+function invalidateAllMaps() {
+  [refs.liveMap, refs.fullMap, refs.routeMap, refs.geoMap].forEach((m) => {
+    if (m) m.invalidateSize({ animate: false });
+  });
+}
+
+async function getOSRMSnappedCoordinates(records) {
+  if (!Array.isArray(records) || records.length < 2) return [];
+
+  const sorted = [...records]
+    .filter((r) => typeof r.latitude === "number" && typeof r.longitude === "number")
+    .sort((a, b) => Number(a.recorded_at || 0) - Number(b.recorded_at || 0));
+
+  if (sorted.length < 2) return [];
+
+  const filtered = [[sorted[0].latitude, sorted[0].longitude]];
+  for (let i = 1; i < sorted.length; i++) {
+    const [prevLat, prevLng] = filtered[filtered.length - 1];
+    const currLat = sorted[i].latitude;
+    const currLng = sorted[i].longitude;
+    if (Math.abs(currLat - prevLat) > 0.00005 || Math.abs(currLng - prevLng) > 0.00005) {
+      filtered.push([currLat, currLng]);
+    }
+  }
+
+  if (filtered.length < 2) return filtered;
+
+  const maxWaypoints = 80;
+  let waypoints = filtered;
+  if (filtered.length > maxWaypoints) {
+    const step = (filtered.length - 1) / (maxWaypoints - 1);
+    waypoints = [];
+    for (let i = 0; i < maxWaypoints; i++) {
+      waypoints.push(filtered[Math.round(i * step)]);
+    }
+  }
+
+  const coordString = waypoints.map(([lat, lng]) => `${lng.toFixed(6)},${lat.toFixed(6)}`).join(";");
+  const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${coordString}?overview=full&geometries=geojson`;
+
+  try {
+    const res = await fetch(osrmUrl);
+    if (!res.ok) throw new Error(`OSRM HTTP ${res.status}`);
+    const data = await res.json();
+    if (data.code === "Ok" && data.routes?.[0]?.geometry?.coordinates) {
+      return data.routes[0].geometry.coordinates.map(([lng, lat]) => [lat, lng]);
+    }
+  } catch (err) {
+    console.warn("[ORBIT OSRM] Fallback to straight segments:", err.message);
+  }
+
+  return waypoints;
+}
+
+async function renderOverview() {
+  const deviceGroups = new Map();
+  state.records.forEach((r) => {
+    if (!deviceGroups.has(r.device_id)) deviceGroups.set(r.device_id, []);
+    deviceGroups.get(r.device_id).push(r);
+  });
+
+  const now = Date.now();
+  const offlineMs = (Number(state.settings?.offline_threshold_min) || 10) * 60000;
+  let online = 0;
+
+  deviceGroups.forEach((recs) => {
+    const ts = Number(recs[0]?.recorded_at) || new Date(recs[0]?.created_at).getTime();
+    if (now - ts < offlineMs) online++;
+  });
+
+  setText("stat-total-devices", deviceGroups.size);
+  setText("stat-online-devices", online);
+  setText("stat-offline-devices", Math.max(0, deviceGroups.size - online));
+
+  const activeRecs = getActiveDeviceRecords();
+  const latest = activeRecs[0] || null;
+
+  if (!latest) {
+    setText("stat-speed", "0.0 km/h");
+    setText("stat-battery", "--%");
+    setText("stat-last-update", "No data");
+    setText("detail-device-name", "No Device Selected");
+    return;
+  }
+
+  state.activeDeviceId = latest.device_id;
+  const ts = Number(latest.recorded_at) || new Date(latest.created_at).getTime();
+  const isOnline = now - ts < offlineMs;
+  const speed = Number(latest.speed_kmh || 0).toFixed(1);
+
+  setText("stat-speed", `${speed} km/h`);
+  setText("stat-battery", `${latest.battery_percent ?? "--"}%`);
+  setText("stat-last-update", formatTimeAgo(ts));
+
+  setText("detail-device-name", latest.device_name || latest.device_id);
+  setText("detail-device-id", `ID: ${latest.device_id}`);
+  setText("detail-coords", `${Number(latest.latitude).toFixed(5)}, ${Number(latest.longitude).toFixed(5)}`);
+  setText("detail-accuracy", latest.accuracy_meters ? `±${Math.round(latest.accuracy_meters)} m` : "--");
+  setText("detail-speed", `${speed} km/h`);
+  setText("detail-movement", latest.movement_type || "STILL");
+  setText("detail-model", `${latest.device_model || "Android"} (${latest.android_version || "OS"})`);
+  setText("detail-last-sync", `Last sync: ${formatTimeAgo(ts)}`);
+
+  const badge = document.getElementById("detail-status-badge");
+  if (badge) {
+    badge.textContent = isOnline ? "Online" : "Offline";
+    badge.style.color = isOnline ? "#34d399" : "#fb7185";
+  }
+
+  const gmapsLink = document.getElementById("open-google-maps-btn");
+  if (gmapsLink) {
+    gmapsLink.href = `https://www.google.com/maps?q=${latest.latitude},${latest.longitude}`;
+  }
+
+  const ctrl = state.controls.find((c) => c.device_id === latest.device_id);
+  if (ctrl) {
+    const toggle = document.getElementById("ctrl-tracking-enabled");
+    const mode = document.getElementById("ctrl-tracking-mode");
+    if (toggle) toggle.checked = ctrl.tracking_enabled !== false;
+    if (mode && ctrl.tracking_mode) mode.value = ctrl.tracking_mode;
+  }
+
+  if (refs.liveMap && window.L) {
+    const pos = [Number(latest.latitude), Number(latest.longitude)];
+    const icon = L.divIcon({ className: "", html: '<div class="orbit-pulse-marker"></div>', iconSize: [18, 18] });
+    if (refs.liveMarker) refs.liveMap.removeLayer(refs.liveMarker);
+    refs.liveMarker = L.marker(pos, { icon })
+      .addTo(refs.liveMap)
+      .bindPopup(`<b>${esc(latest.device_name || latest.device_id)}</b><br>Speed: ${speed} km/h`);
+    refs.liveMap.setView(pos, 15);
+
+    const snapped = await getOSRMSnappedCoordinates(activeRecs.slice(0, 80));
+    if (refs.liveRouteLine) refs.liveMap.removeLayer(refs.liveRouteLine);
+    if (snapped.length >= 2) {
+      refs.liveRouteLine = L.polyline(snapped, { color: "#22d3ee", weight: 4, opacity: 0.85 }).addTo(refs.liveMap);
+    }
+  }
+}
+
+async function renderLiveMap() {
+  const activeRecs = getActiveDeviceRecords();
+  const latest = activeRecs[0];
+  if (!latest || !refs.fullMap || !window.L) return;
+
+  const pos = [Number(latest.latitude), Number(latest.longitude)];
+  const icon = L.divIcon({ className: "", html: '<div class="orbit-pulse-marker"></div>', iconSize: [18, 18] });
+  if (refs.fullMarker) refs.fullMap.removeLayer(refs.fullMarker);
+  refs.fullMarker = L.marker(pos, { icon })
+    .addTo(refs.fullMap)
+    .bindPopup(`<b>${esc(latest.device_name || latest.device_id)}</b><br>${pos[0].toFixed(5)}, ${pos[1].toFixed(5)}`);
+  refs.fullMap.setView(pos, 15);
+
+  const snapped = await getOSRMSnappedCoordinates(activeRecs.slice(0, 80));
+  if (refs.fullRouteLine) refs.fullMap.removeLayer(refs.fullRouteLine);
+  if (snapped.length >= 2) {
+    refs.fullRouteLine = L.polyline(snapped, { color: "#22d3ee", weight: 4, opacity: 0.85 }).addTo(refs.fullMap);
+  }
+}
+
+// =========================================================================
+// 7. INTERACTIVE MOVEMENT ROUTE & PLAYBACK
+// =========================================================================
+function renderMovementRoute() {
+  stopPlaybackTimer();
+  if (!refs.routeMap || !refs.routeLayer) return;
+  refs.routeLayer.clearLayers();
+  if (refs.movingMarker) {
+    refs.routeMap.removeLayer(refs.movingMarker);
+    refs.movingMarker = null;
+  }
+
+  const hours = Number(document.getElementById("route-range-select")?.value) || 24;
+  const cutoff = Date.now() - hours * 3600 * 1000;
+
+  const pts = getActiveDeviceRecords()
+    .map((r) => ({
+      lat: Number(r.latitude),
+      lng: Number(r.longitude),
+      speed: Number(r.speed_kmh || 0),
+      acc: r.accuracy_meters != null ? Number(r.accuracy_meters) : null,
+      ts: Number(r.recorded_at) || new Date(r.created_at).getTime()
+    }))
+    .filter((p) => !isNaN(p.lat) && !isNaN(p.lng) && p.ts >= cutoff)
+    .sort((a, b) => a.ts - b.ts);
+
+  state.playbackPoints = pts;
+  state.playbackIndex = 0;
+
+  const slider = document.getElementById("route-slider");
+  if (slider) {
+    slider.max = Math.max(0, pts.length - 1);
+    slider.value = 0;
+  }
+
+  if (pts.length === 0) {
+    setText("route-stat-dist", "0.00 km");
+    setText("route-stat-avg", "0.0 km/h");
+    setText("route-stat-max", "0.0 km/h");
+    setText("route-stat-pts", "0");
+    setText("route-playback-info", "No GPS records in selected range");
+    return;
+  }
+
+  let distM = 0;
+  let maxSpd = 0;
+  let spdSum = 0;
+
+  pts.forEach((p, idx) => {
+    if (p.speed > maxSpd) maxSpd = p.speed;
+    spdSum += p.speed;
+    if (idx > 0) {
+      distM += haversineMeters(pts[idx - 1].lat, pts[idx - 1].lng, p.lat, p.lng);
+    }
+  });
+
+  setText("route-stat-dist", `${(distM / 1000).toFixed(2)} km`);
+  setText("route-stat-avg", `${(spdSum / pts.length).toFixed(1)} km/h`);
+  setText("route-stat-max", `${maxSpd.toFixed(1)} km/h`);
+  setText("route-stat-pts", String(pts.length));
+
+  const latLngs = pts.map((p) => [p.lat, p.lng]);
+  const line = L.polyline(latLngs, { color: "#22d3ee", weight: 4 }).addTo(refs.routeLayer);
+
+  L.circleMarker(latLngs[0], { radius: 6, color: "#10b981", fillColor: "#10b981", fillOpacity: 1 })
+    .bindPopup(`<b>Start Point</b><br>${formatBD(pts[0].ts)}`)
+    .addTo(refs.routeLayer);
+  L.circleMarker(latLngs[latLngs.length - 1], { radius: 6, color: "#f43f5e", fillColor: "#f43f5e", fillOpacity: 1 })
+    .bindPopup(`<b>End Point</b><br>${formatBD(pts[pts.length - 1].ts)}`)
+    .addTo(refs.routeLayer);
+
+  refs.routeMap.invalidateSize();
+  if (latLngs.length > 1) refs.routeMap.fitBounds(line.getBounds(), { padding: [28, 28] });
+  else refs.routeMap.setView(latLngs[0], 16);
+
+  updatePlaybackMarker();
+}
+
+function toggleRoutePlayback() {
+  if (state.playbackPlaying) {
+    stopPlaybackTimer();
+  } else {
+    if (state.playbackPoints.length < 2) return;
+    if (state.playbackIndex >= state.playbackPoints.length - 1) state.playbackIndex = 0;
+    startPlaybackTimer();
+  }
+}
+
+function replayRoutePlayback() {
+  stopPlaybackTimer();
+  state.playbackIndex = 0;
+  updatePlaybackMarker();
+  if (state.playbackPoints.length >= 2) startPlaybackTimer();
+}
+
+function startPlaybackTimer() {
+  state.playbackPlaying = true;
+  const btn = document.getElementById("route-play-btn");
+  if (btn) btn.textContent = "Pause";
+
+  const stepMs = Math.max(100, Math.round(600 / state.playbackSpeed));
+  refs.playbackInterval = setInterval(() => {
+    if (state.playbackIndex < state.playbackPoints.length - 1) {
+      state.playbackIndex++;
+      updatePlaybackMarker();
+    } else {
+      stopPlaybackTimer();
+    }
+  }, stepMs);
+}
+
+function stopPlaybackTimer() {
+  state.playbackPlaying = false;
+  clearInterval(refs.playbackInterval);
+  const btn = document.getElementById("route-play-btn");
+  if (btn) btn.textContent = "Play";
+}
+
+function updatePlaybackMarker() {
+  const pt = state.playbackPoints[state.playbackIndex];
+  if (!pt || !refs.routeMap || !window.L) return;
+
+  if (!refs.movingMarker) {
+    const icon = L.divIcon({ className: "", html: '<div class="orbit-pulse-marker"></div>', iconSize: [18, 18] });
+    refs.movingMarker = L.marker([pt.lat, pt.lng], { icon }).addTo(refs.routeMap);
+  } else {
+    refs.movingMarker.setLatLng([pt.lat, pt.lng]);
+  }
+
+  const slider = document.getElementById("route-slider");
+  if (slider) slider.value = state.playbackIndex;
+
+  setText(
+    "route-playback-info",
+    `Point ${state.playbackIndex + 1}/${state.playbackPoints.length} • ${formatBD(pt.ts)} • ${pt.speed.toFixed(1)} km/h`
+  );
+}
+
+// =========================================================================
+// 8. LOCATION HISTORY, VISIT ANALYTICS, BI REPORTS & SYNC MONITOR
+// =========================================================================
+function renderLocationHistory() {
+  const tbody = document.getElementById("history-table-body");
+  if (!tbody) return;
+
+  const q = (document.getElementById("hist-search-input")?.value || "").toLowerCase();
+  const moveFilter = document.getElementById("hist-movement-filter")?.value || "ALL";
+
+  const filtered = getActiveDeviceRecords().filter((r) => {
+    if (moveFilter !== "ALL" && (r.movement_type || "STILL") !== moveFilter) return false;
+    if (q) {
+      const text = `${r.device_name || ""} ${r.device_id || ""} ${r.latitude},${r.longitude}`.toLowerCase();
+      if (!text.includes(q)) return false;
+    }
+    return true;
+  });
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / state.historyPageSize));
+  if (state.historyPage > totalPages) state.historyPage = totalPages;
+  const start = (state.historyPage - 1) * state.historyPageSize;
+  const slice = filtered.slice(start, start + state.historyPageSize);
+
+  setText("hist-page-info", `Showing ${slice.length} of ${filtered.length} records (Page ${state.historyPage}/${totalPages})`);
+
+  const prevBtn = document.getElementById("hist-prev-btn");
+  const nextBtn = document.getElementById("hist-next-btn");
+  if (prevBtn) prevBtn.disabled = state.historyPage <= 1;
+  if (nextBtn) nextBtn.disabled = state.historyPage >= totalPages;
+
+  if (slice.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:20px;color:#94a3b8;">No matching location records.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = slice
+    .map((r) => {
+      const ts = Number(r.recorded_at) || new Date(r.created_at).getTime();
+      return `
+        <tr>
+          <td class="font-mono">${formatBD(ts)}</td>
+          <td>${esc(r.device_name || r.device_id)}</td>
+          <td class="font-mono">${Number(r.latitude).toFixed(5)}, ${Number(r.longitude).toFixed(5)}</td>
+          <td class="font-mono">${Number(r.speed_kmh || 0).toFixed(1)} km/h</td>
+          <td>${esc(r.movement_type || "STILL")}</td>
+          <td class="font-mono">${r.accuracy_meters ? `±${Math.round(r.accuracy_meters)} m` : "--"}</td>
+          <td class="font-mono">${r.battery_percent ?? "--"}%</td>
+          <td><a href="https://www.google.com/maps?q=${r.latitude},${r.longitude}" target="_blank" rel="noopener noreferrer" class="btn">Map</a></td>
+        </tr>`;
+    })
+    .join("");
+}
+
+function renderVisitAnalytics() {
+  const listEl = document.getElementById("full-stops-container");
+  if (!listEl) return;
+
+  const radiusM = Number(state.settings?.stop_radius_m) || 30;
+  const minDurMin = Number(state.settings?.stop_min_duration_min) || 10;
+
+  const chrono = [...getActiveDeviceRecords()].sort(
+    (a, b) => (Number(a.recorded_at) || 0) - (Number(b.recorded_at) || 0)
+  );
+
+  const stops = [];
+  if (chrono.length >= 2) {
+    let start = chrono[0];
+    let last = chrono[0];
+
+    for (let i = 1; i < chrono.length; i++) {
+      const curr = chrono[i];
+      if (haversineMeters(start.latitude, start.longitude, curr.latitude, curr.longitude) <= radiusM) {
+        last = curr;
+      } else {
+        const dur = Math.round((Number(last.recorded_at) - Number(start.recorded_at)) / 60000);
+        if (dur >= minDurMin) {
+          stops.push({
+            lat: Number(start.latitude),
+            lng: Number(start.longitude),
+            startTs: Number(start.recorded_at),
+            endTs: Number(last.recorded_at),
+            durationMin: dur
+          });
+        }
+        start = curr;
+        last = curr;
+      }
+    }
+    const lastDur = Math.round((Number(last.recorded_at) - Number(start.recorded_at)) / 60000);
+    if (lastDur >= minDurMin) {
+      stops.push({
+        lat: Number(start.latitude),
+        lng: Number(start.longitude),
+        startTs: Number(start.recorded_at),
+        endTs: Number(last.recorded_at),
+        durationMin: lastDur
+      });
+    }
+  }
+
+  stops.reverse();
+  setText("stops-count-badge", String(stops.length));
+  setText("va-total-stops", String(stops.length));
+  const totalMins = stops.reduce((acc, s) => acc + s.durationMin, 0);
+  setText("va-total-duration", `${totalMins} mins`);
+
+  if (stops.length === 0) {
+    listEl.innerHTML = `<div class="card" style="color:#94a3b8;">No stationary stops (${minDurMin}+ mins within ${radiusM}m) detected yet.</div>`;
+    return;
+  }
+
+  listEl.innerHTML = stops
+    .map(
+      (s) => `
+      <div class="card" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
+        <div>
+          <div style="font-weight:700;color:#ffffff;">${formatBD(s.startTs)} — ${formatBD(s.endTs)}</div>
+          <div class="font-mono" style="font-size:11px;color:#22d3ee;">Coordinates: ${s.lat.toFixed(5)}, ${s.lng.toFixed(5)}</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <span style="background:rgba(245,158,11,0.2);color:#fbbf24;padding:3px 8px;border-radius:6px;font-weight:700;">${s.durationMin} mins</span>
+          <a href="https://www.google.com/maps?q=${s.lat},${s.lng}" target="_blank" rel="noopener noreferrer" class="btn">View on Map</a>
+        </div>
+      </div>`
+    )
+    .join("");
+}
+
+function renderReportsBI() {
+  const days = Number(document.getElementById("bi-range-select")?.value) || 30;
+  const cutoff = Date.now() - days * 86400000;
+  const scoped = getActiveDeviceRecords().filter(
+    (r) => (Number(r.recorded_at) || new Date(r.created_at).getTime()) >= cutoff
+  );
+
+  setText("bi-total-records", String(scoped.length));
+  setText("bi-total-geofences", String(state.geofences.length));
+  setText("bi-total-alerts", String(state.alerts.length));
+
+  const trendCanvas = document.getElementById("bi-trend-chart");
+  if (trendCanvas && window.Chart) {
+    if (refs.biTrendChart) refs.biTrendChart.destroy();
+    const dailyMap = new Map();
+    [...scoped].reverse().forEach((r) => {
+      const d = new Date(Number(r.recorded_at) || r.created_at).toLocaleDateString("en-CA", {
+        timeZone: "Asia/Dhaka"
+      });
+      dailyMap.set(d, (dailyMap.get(d) || 0) + 1);
+    });
+
+    refs.biTrendChart = new Chart(trendCanvas, {
+      type: "line",
+      data: {
+        labels: Array.from(dailyMap.keys()),
+        datasets: [
+          {
+            label: "Recorded Locations",
+            data: Array.from(dailyMap.values()),
+            borderColor: "#0891b2",
+            backgroundColor: "rgba(8, 145, 178, 0.1)",
+            fill: true,
+            tension: 0.25
+          }
+        ]
+      },
+      options: { responsive: true, maintainAspectRatio: false }
+    });
+  }
+}
+
+function renderSyncMonitor() {
+  const tbody = document.getElementById("sync-monitor-body");
+  if (!tbody) return;
+
+  const groups = new Map();
+  state.records.forEach((r) => {
+    if (!groups.has(r.device_id)) groups.set(r.device_id, []);
+    groups.get(r.device_id).push(r);
+  });
+
+  if (groups.size === 0) {
+    tbody.innerHTML = '<tr><td colspan="5" style="text-align:center;padding:20px;color:#94a3b8;">No paired devices found.</td></tr>';
+    return;
+  }
+
+  const now = Date.now();
+  const offlineMs = (Number(state.settings?.offline_threshold_min) || 10) * 60000;
+  let html = "";
+
+  groups.forEach((recs, devId) => {
+    const latest = recs[0];
+    const ts = Number(latest.recorded_at) || new Date(latest.created_at).getTime();
+    const isOnline = now - ts < offlineMs;
+    html += `
+      <tr>
+        <td><strong>${esc(latest.device_name || devId)}</strong> (${esc(devId)})</td>
+        <td style="color:${isOnline ? "#34d399" : "#fb7185"};font-weight:700;">${isOnline ? "Online" : "Offline"}</td>
+        <td class="font-mono">${formatTimeAgo(ts)} (${formatBD(ts)})</td>
+        <td class="font-mono">${recs.length}</td>
+        <td class="font-mono">${latest.battery_percent ?? "--"}%</td>
+      </tr>`;
+  });
+  tbody.innerHTML = html;
+}
+
+function renderNotifications() {
+  const listEl = document.getElementById("alerts-feed-list");
+  const badge = document.getElementById("alert-badge");
+  const unread = state.alerts.filter((a) => !a.is_read).length;
+
+  if (badge) {
+    badge.textContent = String(unread);
+    badge.classList.toggle("hidden", unread === 0);
+  }
+
+  if (!listEl) return;
+  if (state.alerts.length === 0) {
+    listEl.innerHTML = '<div class="card" style="color:#94a3b8;">No geofence notifications recorded yet.</div>';
+    return;
+  }
+
+  listEl.innerHTML = state.alerts
+    .map(
+      (a) => `
+      <div class="card" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
+        <div>
+          <strong style="color:#fbbf24;">${esc(a.event_type || "ALERT")}: ${esc(a.zone_name || "Zone")}</strong>
+          <div class="font-mono" style="font-size:11px;color:#94a3b8;">Device: ${esc(a.device_id || "")} • ${formatBD(new Date(a.created_at).getTime())}</div>
+        </div>
+        ${a.latitude ? `<a href="https://www.google.com/maps?q=${a.latitude},${a.longitude}" target="_blank" rel="noopener noreferrer" class="btn">Map</a>` : ""}
+      </div>`
+    )
+    .join("");
+}
+
+async function markAllNotificationsRead() {
+  const unreadIds = state.alerts.filter((a) => !a.is_read).map((a) => a.id);
+  if (!unreadIds.length) {
+    showToast("No unread notifications.");
+    return;
+  }
+  await db.from("geofence_alerts").update({ is_read: true }).in("id", unreadIds);
+  await fetchAllData();
+  showToast("Notifications marked as read.");
+}
+
+// =========================================================================
+// 9. GEOFENCE, SETTINGS, PROFILE & EXPORT HANDLERS
+// =========================================================================
+function updateGeofenceTarget(lat, lng, label) {
+  state.selectedGeoCoords = [Number(lat.toFixed(5)), Number(lng.toFixed(5))];
+  if (refs.geoMap) refs.geoMap.setView(state.selectedGeoCoords, 16);
+  if (refs.geoMarker) refs.geoMarker.setLatLng(state.selectedGeoCoords);
+  if (refs.geoCircle) refs.geoCircle.setLatLng(state.selectedGeoCoords);
+  setText("geo-selected-coords", `Lat: ${state.selectedGeoCoords[0]}, Lng: ${state.selectedGeoCoords[1]} (${label})`);
+}
+
+async function searchGeofenceLocation() {
+  const query = document.getElementById("geo-search-input")?.value.trim();
+  if (!query) return;
+
+  const coordMatch = query.match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);
+  if (coordMatch) {
+    updateGeofenceTarget(parseFloat(coordMatch[1]), parseFloat(coordMatch[2]), "Coordinates");
+    return;
+  }
+
+  try {
+    const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(query)}`);
+    const data = await res.json();
+    if (data && data[0]) {
+      updateGeofenceTarget(parseFloat(data[0].lat), parseFloat(data[0].lon), data[0].display_name.split(",")[0]);
+    } else {
+      showToast("Location not found.", true);
+    }
+  } catch (err) {
+    showToast("Location search failed.", true);
+  }
+}
+
+async function saveGeofenceZone() {
+  if (!state.activeDeviceId) {
+    showToast("Select a device first.", true);
+    return;
+  }
+  const name = document.getElementById("geo-name")?.value.trim() || "Target Zone";
+  const radius = Number(document.getElementById("geo-radius")?.value) || 200;
+
+  const { error } = await db.from("geofences").insert({
+    device_id: state.activeDeviceId,
+    name,
+    latitude: state.selectedGeoCoords[0],
+    longitude: state.selectedGeoCoords[1],
+    radius_meters: radius,
+    notify_enter: true,
+    notify_exit: true
+  });
+
+  if (error) showToast("Save failed: " + error.message, true);
+  else {
+    showToast("Geofence zone saved.");
+    await fetchAllData();
+  }
+}
+
+function renderGeofenceManager() {
+  const listEl = document.getElementById("saved-geofences-list");
+  if (!listEl) return;
+
+  const zones = state.activeDeviceId
+    ? state.geofences.filter((g) => g.device_id === state.activeDeviceId)
+    : state.geofences;
+
+  if (zones.length === 0) {
+    listEl.innerHTML = '<div style="color:#94a3b8;font-size:12px;">No saved geofences yet.</div>';
+    return;
+  }
+
+  listEl.innerHTML = zones
+    .map(
+      (g) => `
+      <div class="card" style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;">
+        <div>
+          <strong style="color:#ffffff;">${esc(g.name)} (${g.radius_meters}m)</strong>
+          <div class="font-mono" style="font-size:11px;color:#22d3ee;">${Number(g.latitude).toFixed(5)}, ${Number(g.longitude).toFixed(5)}</div>
+        </div>
+        <button type="button" onclick="deleteGeofenceZone('${g.id}')" class="btn btn-danger">Delete</button>
+      </div>`
+    )
+    .join("");
+}
+
+async function deleteGeofenceZone(zoneId) {
+  if (!confirm("Delete this geofence zone?")) return;
+  await db.from("geofences").delete().eq("id", zoneId);
+  await fetchAllData();
+  showToast("Geofence deleted.");
+}
+
+async function sendRemoteControlUpdate() {
+  if (!state.activeDeviceId) return;
+  const enabled = document.getElementById("ctrl-tracking-enabled")?.checked ?? true;
+  const mode = document.getElementById("ctrl-tracking-mode")?.value || "AUTO";
+
+  const { error } = await db.from("device_controls").upsert(
+    { device_id: state.activeDeviceId, tracking_enabled: enabled, tracking_mode: mode, updated_at: new Date().toISOString() },
+    { onConflict: "device_id" }
+  );
+  if (error) showToast("Control sync failed.", true);
+  else showToast("Device control updated.");
+}
+
+async function triggerForcePing() {
+  if (!state.activeDeviceId) return;
+  const { error } = await db.from("device_controls").upsert(
+    { device_id: state.activeDeviceId, force_ping: true, updated_at: new Date().toISOString() },
+    { onConflict: "device_id" }
+  );
+  if (error) showToast("Force ping failed.", true);
+  else showToast("Force ping command sent.");
+}
+
+async function deleteSelectedDevice() {
+  if (!state.activeDeviceId) return;
+  if (!confirm(`Permanently delete device "${state.activeDeviceId}" and all its GPS history?`)) return;
+
+  await Promise.all([
+    db.from("device_locations").delete().eq("device_id", state.activeDeviceId),
+    db.from("device_controls").delete().eq("device_id", state.activeDeviceId),
+    db.from("geofences").delete().eq("device_id", state.activeDeviceId),
+    db.from("geofence_alerts").delete().eq("device_id", state.activeDeviceId)
+  ]);
+
+  state.activeDeviceId = null;
+  await fetchAllData();
+  showToast("Device deleted.");
+}
+
+function renderSettingsAndProfile() {
+  if (state.settings) {
+    const rInput = document.getElementById("set-refresh-sec");
+    const oInput = document.getElementById("set-offline-min");
+    const nameInput = document.getElementById("prof-display-name");
+    if (rInput && !rInput.dataset.loaded) {
+      rInput.value = state.settings.auto_refresh_sec ?? 30;
+      rInput.dataset.loaded = "1";
+    }
+    if (oInput && !oInput.dataset.loaded) {
+      oInput.value = state.settings.offline_threshold_min ?? 10;
+      oInput.dataset.loaded = "1";
+    }
+    if (nameInput && !nameInput.dataset.loaded && state.settings.display_name) {
+      nameInput.value = state.settings.display_name;
+      nameInput.dataset.loaded = "1";
+    }
+  }
+}
+
+async function saveSystemSettings(e) {
+  e.preventDefault();
+  if (!state.user?.email) return;
+  const refreshSec = Number(document.getElementById("set-refresh-sec")?.value) || 30;
+  const offlineMin = Number(document.getElementById("set-offline-min")?.value) || 10;
+
+  const { error } = await db.from("crm_settings").upsert(
+    { admin_email: state.user.email, auto_refresh_sec: refreshSec, offline_threshold_min: offlineMin, updated_at: new Date().toISOString() },
+    { onConflict: "admin_email" }
+  );
+  if (error) showToast("Settings save failed: " + error.message, true);
+  else {
+    showToast("Settings saved.");
+    await fetchAllData();
+    startSyncPolling();
+  }
+}
+
+async function updateAdminProfile(e) {
+  e.preventDefault();
+  if (!state.user?.email) return;
+  const displayName = document.getElementById("prof-display-name")?.value.trim() || "Admin";
+  const { error } = await db.from("crm_settings").upsert(
+    { admin_email: state.user.email, display_name: displayName, updated_at: new Date().toISOString() },
+    { onConflict: "admin_email" }
+  );
+  if (error) showToast("Profile update failed.", true);
+  else showToast("Profile updated.");
+}
+
+function exportHistoryCSV() {
+  const rowsData = getActiveDeviceRecords();
+  if (!rowsData.length) {
+    showToast("No records available to export.", true);
+    return;
+  }
+
+  const headers = ["Time_BD", "Device_ID", "Device_Name", "Latitude", "Longitude", "Speed_KMH", "Movement", "Accuracy_M", "Battery"];
+  const lines = rowsData.map((r) => {
+    const ts = Number(r.recorded_at) || new Date(r.created_at).getTime();
+    return [
+      `"${formatBD(ts)}"`,
+      `"${r.device_id}"`,
+      `"${r.device_name || ""}"`,
+      r.latitude,
+      r.longitude,
+      Number(r.speed_kmh || 0).toFixed(1),
+      `"${r.movement_type || "STILL"}"`,
+      r.accuracy_meters ?? "",
+      r.battery_percent ?? ""
+    ].join(",");
+  });
+
+  const csv = "data:text/csv;charset=utf-8," + [headers.join(","), ...lines].join("\n");
+  const a = document.createElement("a");
+  a.href = encodeURI(csv);
+  a.download = `ORBIT_Location_History_${Date.now()}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  showToast(`Exported ${rowsData.length} records to CSV.`);
+}
+
+// =========================================================================
+// 10. HELPERS & TOAST NOTIFICATIONS
+// =========================================================================
+function setText(id, val) {
+  const el = document.getElementById(id);
+  if (el) el.textContent = val;
+}
+
+function esc(s) {
+  return String(s ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function haversineMeters(lat1, lon1, lat2, lon2) {
+  const R = 6371000;
+  const dLat = ((lat2 - lat1) * Math.PI) / 180;
+  const dLon = ((lon2 - lon1) * Math.PI) / 180;
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function startBDClock() {
+  const tick = () => {
+    const formatted = new Date().toLocaleString("en-GB", {
+      timeZone: "Asia/Dhaka",
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hour12: false
+    });
+    setText("bd-clock", `${formatted} (BD)`);
+  };
+  tick();
+  setInterval(tick, 1000);
+}
+
+function formatTimeAgo(ts) {
+  if (!ts) return "--";
+  const sec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+  if (sec < 60) return `${sec}s ago`;
+  const min = Math.floor(sec / 60);
+  if (min < 60) return `${min}m ago`;
+  const hr = Math.floor(min / 60);
+  if (hr < 24) return `${hr}h ago`;
+  return `${Math.floor(hr / 24)}d ago`;
+}
+
+function formatBD(ts) {
+  if (!ts) return "--";
+  return new Date(ts).toLocaleString("en-GB", {
+    timeZone: "Asia/Dhaka",
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true
+  });
+}
+
+function showToast(msg, isError = false) {
+  let host = document.getElementById("orbit-toast-host");
+  if (!host) {
+    host = document.createElement("div");
+    host.id = "orbit-toast-host";
+    host.style.cssText = "position:fixed;bottom:20px;right:20px;z-index:9999;display:flex;flex-direction:column;gap:8px;";
+    document.body.appendChild(host);
+  }
+  const item = document.createElement("div");
+  item.style.cssText = `padding:9px 14px;border-radius:8px;font-size:12px;font-weight:600;color:#f8fafc;background:${
+    isError ? "#7f1d1d" : "#064e3b"
+  };border:1px solid ${isError ? "#f87171" : "#34d399"};box-shadow:0 8px 20px rgba(0,0,0,0.45);`;
+  item.textContent = msg;
+  host.appendChild(item);
+  setTimeout(() => item.remove(), 3000);
+}

@@ -2359,5 +2359,1124 @@
   obs.observe(document.body, { childList: true, subtree: true });
 })();
 </script>
+  <style>
+  /* Minimalist Light BI Dashboard Scoped Styles */
+  #bi-reports-root {
+    background-color: #f8fafc;
+    color: #0f172a;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    border-radius: 14px;
+    padding: 20px;
+    border: 1px solid #e2e8f0;
+  }
+  .bi-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  }
+  .bi-input {
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    color: #0f172a;
+    border-radius: 7px;
+    padding: 6px 10px;
+    font-size: 12px;
+    outline: none;
+  }
+  .bi-input:focus {
+    border-color: #0891b2;
+  }
+  .bi-btn {
+    border-radius: 7px;
+    padding: 6px 12px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    border: 1px solid transparent;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .bi-btn-primary {
+    background: #0891b2;
+    color: #ffffff;
+  }
+  .bi-btn-primary:hover {
+    background: #0e7490;
+  }
+  .bi-btn-secondary {
+    background: #ffffff;
+    border-color: #cbd5e1;
+    color: #0f172a;
+  }
+  .bi-btn-secondary:hover {
+    background: #f1f5f9;
+  }
+  .bi-section-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: #0f172a;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    border-bottom: 1px solid #e2e8f0;
+    padding-bottom: 8px;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .bi-badge {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 9999px;
+  }
+  .bi-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+    text-align: left;
+  }
+  .bi-table th {
+    background: #f1f5f9;
+    color: #334155;
+    font-weight: 600;
+    padding: 8px 10px;
+    border-bottom: 1px solid #e2e8f0;
+    white-space: nowrap;
+  }
+  .bi-table td {
+    padding: 8px 10px;
+    border-bottom: 1px solid #f1f5f9;
+    color: #1e293b;
+  }
+  .bi-table tr:hover td {
+    background: #f8fafc;
+  }
+  @media print {
+    body * {
+      visibility: hidden;
+    }
+    #bi-reports-root,
+    #bi-reports-root * {
+      visibility: visible;
+    }
+    #bi-reports-root {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 100%;
+      border: none;
+      box-shadow: none;
+      padding: 0;
+    }
+    .bi-no-print {
+      display: none !important;
+    }
+  }
+</style>
+
+<script>
+(function () {
+  const SB_URL = "https://kmpmwsqljcnbuuttuide.supabase.co";
+  const SB_KEY = "sb_publishable_0-6LGSWXEdOckKggatevKg_nBrBsEs3";
+
+  let biClient = null;
+  let rawData = {
+    locations: [],
+    controls: [],
+    geofences: [],
+    alerts: [],
+    places: [],
+    auditLogs: []
+  };
+
+  let filteredLocations = [];
+  let filteredAlerts = [];
+  let deviceSummaryRows = [];
+  let systemLogRows = [];
+
+  let devPage = 1;
+  let sysPage = 1;
+  const PAGE_SIZE = 8;
+
+  let charts = {
+    trend: null,
+    deviceBar: null,
+    statusDonut: null,
+    geofenceBar: null
+  };
+
+  const filterState = {
+    deviceId: "ALL",
+    preset: "30D",
+    dateFrom: "",
+    dateTo: ""
+  };
+
+  function getClient() {
+    if (!biClient && window.supabase) {
+      biClient = window.supabase.createClient(SB_URL, SB_KEY, {
+        auth: { persistSession: true, storage: window.sessionStorage }
+      });
+    }
+    return biClient;
+  }
+
+  function escapeHTML(str) {
+    return String(str ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function formatBD(ts) {
+    if (!ts) return "--";
+    return new Date(ts).toLocaleString("en-GB", {
+      timeZone: "Asia/Dhaka",
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true
+    });
+  }
+
+  function getBDDateKey(ts) {
+    return new Date(ts).toLocaleDateString("en-CA", { timeZone: "Asia/Dhaka" });
+  }
+
+  function formatMins(mins) {
+    if (!mins || mins <= 0) return "0m";
+    if (mins < 60) return `${mins}m`;
+    const h = Math.floor(mins / 60);
+    const m = mins % 60;
+    return m > 0 ? `${h}h ${m}m` : `${h}h`;
+  }
+
+  function haversine(lat1, lon1, lat2, lon2) {
+    const R = 6371000;
+    const dLat = ((lat2 - lat1) * Math.PI) / 180;
+    const dLon = ((lon2 - lon1) * Math.PI) / 180;
+    const a =
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos((lat1 * Math.PI) / 180) *
+        Math.cos((lat2 * Math.PI) / 180) *
+        Math.sin(dLon / 2) *
+        Math.sin(dLon / 2);
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  function findReportsContainer() {
+    const direct = document.getElementById("tab-reports");
+    if (direct) return direct;
+
+    const headings = Array.from(document.querySelectorAll("h1, h2, h3, h4"));
+    const targetHeading = headings.find((h) => /^Reports\s*&\s*Analytics$/i.test((h.textContent || "").trim()));
+    if (targetHeading) {
+      return targetHeading.closest("section, div[id^='tab-'], .tab-panel") || targetHeading.parentElement;
+    }
+    return null;
+  }
+
+  async function ensureChartJS() {
+    if (window.Chart) return true;
+    return new Promise((resolve) => {
+      const s = document.createElement("script");
+      s.src = "https://cdn.jsdelivr.net/npm/chart.js";
+      s.onload = () => resolve(true);
+      s.onerror = () => resolve(false);
+      document.head.appendChild(s);
+    });
+  }
+
+  async function fetchReportData() {
+    const statusBanner = document.getElementById("bi-status-banner");
+    if (statusBanner) {
+      statusBanner.textContent = "Loading live database records...";
+      statusBanner.className = "text-xs text-cyan-700 font-medium";
+    }
+
+    const client = getClient();
+    if (!client) return;
+
+    try {
+      const [locRes, ctrlRes, geoRes, alertRes, placeRes, auditRes] = await Promise.all([
+        client.from("device_locations").select("*").order("recorded_at", { ascending: false }).limit(1500),
+        client.from("device_controls").select("*"),
+        client.from("geofences").select("*"),
+        client.from("geofence_alerts").select("*").order("created_at", { ascending: false }).limit(300),
+        client.from("visit_places").select("*"),
+        client.from("visit_audit_logs").select("*").order("created_at", { ascending: false }).limit(200)
+      ]);
+
+      if (locRes.error) throw locRes.error;
+
+      rawData.locations = locRes.data || [];
+      rawData.controls = ctrlRes.data || [];
+      rawData.geofences = geoRes.data || [];
+      rawData.alerts = alertRes.data || [];
+      rawData.places = placeRes.data || [];
+      rawData.auditLogs = auditRes.data || [];
+
+      populateDeviceOptions();
+      applyBIReportsFilter();
+
+      if (statusBanner) {
+        statusBanner.textContent = `Updated: ${formatBD(Date.now())}`;
+        statusBanner.className = "text-xs text-slate-500";
+      }
+    } catch (err) {
+      if (statusBanner) {
+        statusBanner.textContent = `Error loading report data: ${err.message || "Query failed"}`;
+        statusBanner.className = "text-xs text-rose-600 font-semibold";
+      }
+    }
+  }
+
+  function populateDeviceOptions() {
+    const sel = document.getElementById("bi-device-select");
+    if (!sel) return;
+
+    const map = new Map();
+    rawData.locations.forEach((r) => {
+      if (r.device_id && !map.has(r.device_id)) {
+        map.set(r.device_id, r.device_name || r.device_id);
+      }
+    });
+    rawData.controls.forEach((c) => {
+      if (c.device_id && !map.has(c.device_id)) {
+        map.set(c.device_id, c.device_id);
+      }
+    });
+
+    const prev = filterState.deviceId;
+    sel.innerHTML = `<option value="ALL">All Devices (${map.size})</option>`;
+    map.forEach((name, id) => {
+      const opt = document.createElement("option");
+      opt.value = id;
+      opt.textContent = `${name} (${id})`;
+      sel.appendChild(opt);
+    });
+    if (prev === "ALL" || map.has(prev)) sel.value = prev;
+  }
+
+  function isWithinDateFilter(ts) {
+    if (!ts) return false;
+    const now = Date.now();
+    const todayKey = getBDDateKey(now);
+    const itemKey = getBDDateKey(ts);
+
+    if (filterState.preset === "TODAY") return itemKey === todayKey;
+    if (filterState.preset === "7D") return now - ts <= 7 * 86400000;
+    if (filterState.preset === "30D") return now - ts <= 30 * 86400000;
+    if (filterState.preset === "CUSTOM") {
+      if (filterState.dateFrom && itemKey < filterState.dateFrom) return false;
+      if (filterState.dateTo && itemKey > filterState.dateTo) return false;
+      return true;
+    }
+    return true;
+  }
+
+  function applyBIReportsFilter() {
+    filteredLocations = rawData.locations.filter((r) => {
+      if (filterState.deviceId !== "ALL" && r.device_id !== filterState.deviceId) return false;
+      const ts = Number(r.recorded_at) || new Date(r.created_at).getTime();
+      return isWithinDateFilter(ts);
+    });
+
+    filteredAlerts = rawData.alerts.filter((a) => {
+      if (filterState.deviceId !== "ALL" && a.device_id !== filterState.deviceId) return false;
+      const ts = new Date(a.created_at).getTime();
+      return isWithinDateFilter(ts);
+    });
+
+    devPage = 1;
+    sysPage = 1;
+
+    computeAndRenderAllSections();
+  }
+
+  function computeAndRenderAllSections() {
+    const now = Date.now();
+    const allDeviceIds = new Set();
+    rawData.locations.forEach((r) => r.device_id && allDeviceIds.add(r.device_id));
+    rawData.controls.forEach((c) => c.device_id && allDeviceIds.add(c.device_id));
+
+    const targetDeviceIds =
+      filterState.deviceId === "ALL" ? Array.from(allDeviceIds) : [filterState.deviceId];
+
+    // Group all locations by device for registration & sync status
+    const allLocByDevice = new Map();
+    rawData.locations.forEach((r) => {
+      if (!allLocByDevice.has(r.device_id)) allLocByDevice.set(r.device_id, []);
+      allLocByDevice.get(r.device_id).push(r);
+    });
+
+    let activeCount = 0;
+    let offlineCount = 0;
+    deviceSummaryRows = [];
+
+    targetDeviceIds.forEach((devId) => {
+      const devAllRows = allLocByDevice.get(devId) || [];
+      const devFilteredRows = filteredLocations.filter((r) => r.device_id === devId);
+      const latest = devAllRows[0] || null;
+      const oldest = devAllRows[devAllRows.length - 1] || null;
+
+      const lastSyncTs = latest ? Number(latest.recorded_at) || new Date(latest.created_at).getTime() : null;
+      const firstSeenTs = oldest ? Number(oldest.recorded_at) || new Date(oldest.created_at).getTime() : null;
+      const isOnline = lastSyncTs ? now - lastSyncTs < 10 * 60 * 1000 : false;
+
+      if (isOnline) activeCount++;
+      else offlineCount++;
+
+      const ctrl = rawData.controls.find((c) => c.device_id === devId);
+      const mode = ctrl?.tracking_mode || "AUTO";
+
+      deviceSummaryRows.push({
+        deviceId: devId,
+        deviceName: latest?.device_name || devId,
+        firstSeenTs,
+        lastSyncTs,
+        isOnline,
+        syncMode: mode,
+        filteredRecords: devFilteredRows.length,
+        totalRecords: devAllRows.length,
+        battery: latest?.battery_percent ?? "--",
+        model: latest?.device_model || "Android"
+      });
+    });
+
+    // A. Overview Statistics
+    setText("bi-ov-total-devices", targetDeviceIds.length);
+    setText("bi-ov-active-devices", activeCount);
+    setText("bi-ov-total-locations", filteredLocations.length);
+    setText("bi-ov-geofence-events", filteredAlerts.length);
+
+    // B. Activity Analytics (Daily, Weekly, Monthly based on all device_locations for selected device)
+    const deviceScopeLocations = rawData.locations.filter((r) =>
+      filterState.deviceId === "ALL" ? true : r.device_id === filterState.deviceId
+    );
+    const dailyCount = deviceScopeLocations.filter((r) => now - (Number(r.recorded_at) || new Date(r.created_at).getTime()) <= 86400000).length;
+    const weeklyCount = deviceScopeLocations.filter((r) => now - (Number(r.recorded_at) || new Date(r.created_at).getTime()) <= 7 * 86400000).length;
+    const monthlyCount = deviceScopeLocations.filter((r) => now - (Number(r.recorded_at) || new Date(r.created_at).getTime()) <= 30 * 86400000).length;
+
+    setText("bi-act-daily", dailyCount);
+    setText("bi-act-weekly", weeklyCount);
+    setText("bi-act-monthly", monthlyCount);
+
+    // C. Location Reports & Stationary Stop Analysis
+    const stops = detectStops(filteredLocations);
+    const placeCounts = new Map();
+    stops.forEach((s) => {
+      const label = resolvePlaceLabel(s.deviceId, s.lat, s.lng);
+      const key = `${s.deviceId}::${label}`;
+      if (!placeCounts.has(key)) {
+        placeCounts.set(key, { name: label, count: 0, totalMins: 0 });
+      }
+      const obj = placeCounts.get(key);
+      obj.count += 1;
+      obj.totalMins += s.durationMin;
+    });
+
+    const sortedPlaces = Array.from(placeCounts.values()).sort((a, b) => b.count - a.count || b.totalMins - a.totalMins);
+    const mostVisited = sortedPlaces[0] ? `${sortedPlaces[0].name} (${sortedPlaces[0].count}x)` : "None recorded";
+    const repeatVisits = Array.from(placeCounts.values()).filter((p) => p.count > 1).reduce((acc, p) => acc + p.count, 0);
+    const avgStayMins = stops.length > 0 ? Math.round(stops.reduce((acc, s) => acc + s.durationMin, 0) / stops.length) : 0;
+
+    setText("bi-loc-total", filteredLocations.length);
+    setText("bi-loc-most-visited", mostVisited);
+    setText("bi-loc-repeat", repeatVisits);
+    setText("bi-loc-avg-stay", formatMins(avgStayMins));
+
+    // D. Geofence Reports
+    const scopedGeofences = rawData.geofences.filter((g) =>
+      filterState.deviceId === "ALL" ? true : g.device_id === filterState.deviceId
+    );
+    const entryEvents = filteredAlerts.filter((a) => /enter/i.test(a.event_type || "")).length;
+    const exitEvents = filteredAlerts.filter((a) => /exit/i.test(a.event_type || "")).length;
+    const violationEvents = filteredAlerts.filter((a) => /exit|violat|breach/i.test(a.event_type || "")).length;
+
+    setText("bi-geo-total", scopedGeofences.length);
+    setText("bi-geo-entries", entryEvents);
+    setText("bi-geo-exits", exitEvents);
+    setText("bi-geo-violations", violationEvents);
+
+    // F. System Reports (Audit Logs + Notifications + Sync Gaps + Low Accuracy/Error Reports)
+    buildSystemLogs(filteredLocations, filteredAlerts);
+
+    renderDeviceTable();
+    renderSystemTable();
+    renderAllCharts(activeCount, offlineCount, entryEvents, exitEvents, violationEvents);
+  }
+
+  function resolvePlaceLabel(deviceId, lat, lng) {
+    for (const p of rawData.places) {
+      if (p.device_id === deviceId && haversine(lat, lng, p.latitude, p.longitude) <= 35) {
+        return p.custom_name;
+      }
+    }
+    return `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+  }
+
+  function detectStops(records) {
+    const byDev = new Map();
+    records.forEach((r) => {
+      if (!byDev.has(r.device_id)) byDev.set(r.device_id, []);
+      byDev.get(r.device_id).push(r);
+    });
+
+    const results = [];
+    byDev.forEach((rows, deviceId) => {
+      const chrono = [...rows].sort(
+        (a, b) => (Number(a.recorded_at) || new Date(a.created_at).getTime()) - (Number(b.recorded_at) || new Date(b.created_at).getTime())
+      );
+      if (chrono.length < 2) return;
+
+      let start = chrono[0];
+      let last = chrono[0];
+
+      for (let i = 1; i < chrono.length; i++) {
+        const curr = chrono[i];
+        if (haversine(start.latitude, start.longitude, curr.latitude, curr.longitude) <= 30) {
+          last = curr;
+        } else {
+          const sTs = Number(start.recorded_at) || new Date(start.created_at).getTime();
+          const eTs = Number(last.recorded_at) || new Date(last.created_at).getTime();
+          const mins = Math.round((eTs - sTs) / 60000);
+          if (mins >= 10) {
+            results.push({ deviceId, lat: start.latitude, lng: start.longitude, durationMin: mins });
+          }
+          start = curr;
+          last = curr;
+        }
+      }
+      const sTs = Number(start.recorded_at) || new Date(start.created_at).getTime();
+      const eTs = Number(last.recorded_at) || new Date(last.created_at).getTime();
+      const mins = Math.round((eTs - sTs) / 60000);
+      if (mins >= 10) {
+        results.push({ deviceId, lat: start.latitude, lng: start.longitude, durationMin: mins });
+      }
+    });
+    return results;
+  }
+
+  function buildSystemLogs(locs, alerts) {
+    const logs = [];
+
+    // 1. Admin Activity Logs
+    rawData.auditLogs.forEach((a) => {
+      const ts = new Date(a.created_at).getTime();
+      if (isWithinDateFilter(ts)) {
+        logs.push({
+          ts,
+          category: "Admin Activity",
+          source: a.admin_email || "Admin",
+          message: `${a.action_type}: ${a.target_ref} ${a.details ? "(" + a.details + ")" : ""}`,
+          severity: "INFO"
+        });
+      }
+    });
+
+    // 2. Notification History
+    alerts.forEach((al) => {
+      const ts = new Date(al.created_at).getTime();
+      logs.push({
+        ts,
+        category: "Notification",
+        source: al.device_id || "Device",
+        message: `${al.event_type} — ${al.zone_name || "Geofence"}`,
+        severity: "WARN"
+      });
+    });
+
+    // 3. Sync Failure / Gap Reports (> 45 mins gap between consecutive pings) & Error / Low GPS Accuracy Reports (> 100m)
+    const chrono = [...locs].sort(
+      (a, b) => (Number(a.recorded_at) || new Date(a.created_at).getTime()) - (Number(b.recorded_at) || new Date(b.created_at).getTime())
+    );
+    for (let i = 1; i < chrono.length; i++) {
+      const prev = chrono[i - 1];
+      const curr = chrono[i];
+      if (prev.device_id === curr.device_id) {
+        const prevTs = Number(prev.recorded_at) || new Date(prev.created_at).getTime();
+        const currTs = Number(curr.recorded_at) || new Date(curr.created_at).getTime();
+        const gapMin = Math.round((currTs - prevTs) / 60000);
+        if (gapMin >= 45) {
+          logs.push({
+            ts: currTs,
+            category: "Sync Gap / Delay",
+            source: curr.device_id,
+            message: `Telemetry delayed for ${formatMins(gapMin)} before reconnection`,
+            severity: "WARN"
+          });
+        }
+      }
+      if (Number(curr.accuracy_meters || 0) > 100) {
+        const currTs = Number(curr.recorded_at) || new Date(curr.created_at).getTime();
+        logs.push({
+          ts: currTs,
+          category: "GPS Error / Drift",
+          source: curr.device_id,
+          message: `Low GPS precision reported (±${Math.round(curr.accuracy_meters)}m)`,
+          severity: "ERROR"
+        });
+      }
+    }
+
+    systemLogRows = logs.sort((a, b) => b.ts - a.ts);
+  }
+
+  function renderDeviceTable() {
+    const tbody = document.getElementById("bi-device-tbody");
+    const pagEl = document.getElementById("bi-device-pag");
+    if (!tbody) return;
+
+    if (deviceSummaryRows.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="7" class="text-center py-4 text-slate-500">No device records match the current filter.</td></tr>`;
+      if (pagEl) pagEl.innerHTML = "";
+      return;
+    }
+
+    const totalPages = Math.ceil(deviceSummaryRows.length / PAGE_SIZE);
+    if (devPage > totalPages) devPage = 1;
+    const slice = deviceSummaryRows.slice((devPage - 1) * PAGE_SIZE, devPage * PAGE_SIZE);
+
+    tbody.innerHTML = slice
+      .map(
+        (d) => `
+        <tr>
+          <td class="font-semibold text-slate-900">${escapeHTML(d.deviceName)} <span class="text-slate-500 font-normal">(${escapeHTML(d.deviceId)})</span></td>
+          <td>
+            <span class="bi-badge ${d.isOnline ? "bg-teal-50 text-teal-700 border border-teal-200" : "bg-slate-100 text-slate-600 border border-slate-200"}">
+              ${d.isOnline ? "Online" : "Offline"}
+            </span>
+          </td>
+          <td>${escapeHTML(d.syncMode)}</td>
+          <td>${formatBD(d.firstSeenTs)}</td>
+          <td>${formatBD(d.lastSyncTs)}</td>
+          <td class="font-semibold">${d.filteredRecords} <span class="text-slate-400 font-normal">/ ${d.totalRecords}</span></td>
+          <td>${d.battery}%</td>
+        </tr>`
+      )
+      .join("");
+
+    if (pagEl) {
+      pagEl.innerHTML =
+        totalPages > 1
+          ? `<div class="flex items-center justify-between text-xs text-slate-500 pt-2">
+              <span>Page ${devPage} of ${totalPages}</span>
+              <div class="flex gap-1">
+                <button type="button" onclick="window._biChangeDevPage(-1)" ${devPage === 1 ? "disabled" : ""} class="bi-btn bi-btn-secondary py-1 px-2">Prev</button>
+                <button type="button" onclick="window._biChangeDevPage(1)" ${devPage === totalPages ? "disabled" : ""} class="bi-btn bi-btn-secondary py-1 px-2">Next</button>
+              </div>
+            </div>`
+          : "";
+    }
+  }
+
+  function renderSystemTable() {
+    const tbody = document.getElementById("bi-system-tbody");
+    const pagEl = document.getElementById("bi-system-pag");
+    if (!tbody) return;
+
+    if (systemLogRows.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="4" class="text-center py-4 text-slate-500">No system logs, alerts, or sync issues recorded in this period.</td></tr>`;
+      if (pagEl) pagEl.innerHTML = "";
+      return;
+    }
+
+    const totalPages = Math.ceil(systemLogRows.length / PAGE_SIZE);
+    if (sysPage > totalPages) sysPage = 1;
+    const slice = systemLogRows.slice((sysPage - 1) * PAGE_SIZE, sysPage * PAGE_SIZE);
+
+    tbody.innerHTML = slice
+      .map((l) => {
+        const badgeClass =
+          l.severity === "ERROR"
+            ? "bg-rose-50 text-rose-700 border border-rose-200"
+            : l.severity === "WARN"
+            ? "bg-amber-50 text-amber-700 border border-amber-200"
+            : "bg-cyan-50 text-cyan-700 border border-cyan-200";
+        return `
+        <tr>
+          <td class="whitespace-nowrap text-slate-600">${formatBD(l.ts)}</td>
+          <td><span class="bi-badge ${badgeClass}">${escapeHTML(l.category)}</span></td>
+          <td class="font-medium text-slate-800">${escapeHTML(l.source)}</td>
+          <td class="text-slate-700">${escapeHTML(l.message)}</td>
+        </tr>`;
+      })
+      .join("");
+
+    if (pagEl) {
+      pagEl.innerHTML =
+        totalPages > 1
+          ? `<div class="flex items-center justify-between text-xs text-slate-500 pt-2">
+              <span>Showing ${(sysPage - 1) * PAGE_SIZE + 1}–${Math.min(sysPage * PAGE_SIZE, systemLogRows.length)} of ${systemLogRows.length} logs</span>
+              <div class="flex gap-1">
+                <button type="button" onclick="window._biChangeSysPage(-1)" ${sysPage === 1 ? "disabled" : ""} class="bi-btn bi-btn-secondary py-1 px-2">Prev</button>
+                <button type="button" onclick="window._biChangeSysPage(1)" ${sysPage === totalPages ? "disabled" : ""} class="bi-btn bi-btn-secondary py-1 px-2">Next</button>
+              </div>
+            </div>`
+          : "";
+    }
+  }
+
+  window._biChangeDevPage = (delta) => {
+    devPage += delta;
+    renderDeviceTable();
+  };
+  window._biChangeSysPage = (delta) => {
+    sysPage += delta;
+    renderSystemTable();
+  };
+
+  async function renderAllCharts(activeCount, offlineCount, entries, exits, violations) {
+    const ready = await ensureChartJS();
+    if (!ready) return;
+
+    const commonFont = { family: "'Inter', sans-serif", size: 11 };
+    const gridColor = "#f1f5f9";
+    const tickColor = "#475569";
+
+    // 1. Line Chart: Activity Trends (Grouped by BD Date)
+    const trendCanvas = document.getElementById("bi-chart-trends");
+    if (trendCanvas) {
+      if (charts.trend) charts.trend.destroy();
+      const dateCounts = new Map();
+      const chrono = [...filteredLocations].sort(
+        (a, b) => (Number(a.recorded_at) || new Date(a.created_at).getTime()) - (Number(b.recorded_at) || new Date(b.created_at).getTime())
+      );
+      chrono.forEach((r) => {
+        const ts = Number(r.recorded_at) || new Date(r.created_at).getTime();
+        const k = getBDDateKey(ts);
+        dateCounts.set(k, (dateCounts.get(k) || 0) + 1);
+      });
+
+      const labels = dateCounts.size > 0 ? Array.from(dateCounts.keys()) : ["No Data"];
+      const values = dateCounts.size > 0 ? Array.from(dateCounts.values()) : [0];
+
+      charts.trend = new Chart(trendCanvas, {
+        type: "line",
+        data: {
+          labels,
+          datasets: [
+            {
+              label: "Recorded Pings",
+              data: values,
+              borderColor: "#0891b2",
+              backgroundColor: "rgba(8, 145, 178, 0.08)",
+              borderWidth: 2,
+              tension: 0.25,
+              fill: true,
+              pointRadius: 3
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { ticks: { color: tickColor, font: commonFont }, grid: { display: false } },
+            y: { beginAtZero: true, ticks: { color: tickColor, font: commonFont }, grid: { color: gridColor } }
+          }
+        }
+      });
+    }
+
+    // 2. Bar Chart: Device Activity Comparison
+    const devBarCanvas = document.getElementById("bi-chart-device-bar");
+    if (devBarCanvas) {
+      if (charts.deviceBar) charts.deviceBar.destroy();
+      const labels = deviceSummaryRows.length > 0 ? deviceSummaryRows.map((d) => d.deviceName) : ["No Devices"];
+      const values = deviceSummaryRows.length > 0 ? deviceSummaryRows.map((d) => d.filteredRecords) : [0];
+
+      charts.deviceBar = new Chart(devBarCanvas, {
+        type: "bar",
+        data: {
+          labels,
+          datasets: [
+            {
+              label: "Location Records",
+              data: values,
+              backgroundColor: "#0d9488",
+              borderRadius: 5,
+              maxBarThickness: 36
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { ticks: { color: tickColor, font: commonFont }, grid: { display: false } },
+            y: { beginAtZero: true, ticks: { color: tickColor, font: commonFont }, grid: { color: gridColor } }
+          }
+        }
+      });
+    }
+
+    // 3. Donut Chart: Device Status Distribution
+    const donutCanvas = document.getElementById("bi-chart-status-donut");
+    if (donutCanvas) {
+      if (charts.statusDonut) charts.statusDonut.destroy();
+      const hasDevices = activeCount + offlineCount > 0;
+      charts.statusDonut = new Chart(donutCanvas, {
+        type: "doughnut",
+        data: {
+          labels: hasDevices ? ["Online", "Offline"] : ["No Devices"],
+          datasets: [
+            {
+              data: hasDevices ? [activeCount, offlineCount] : [1],
+              backgroundColor: hasDevices ? ["#0891b2", "#cbd5e1"] : ["#e2e8f0"],
+              borderWidth: 0
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: "68%",
+          plugins: {
+            legend: { position: "bottom", labels: { color: "#0f172a", font: commonFont, boxWidth: 12 } }
+          }
+        }
+      });
+    }
+
+    // 4. Bar Chart: Geofence Events
+    const geoBarCanvas = document.getElementById("bi-chart-geofence-bar");
+    if (geoBarCanvas) {
+      if (charts.geofenceBar) charts.geofenceBar.destroy();
+      charts.geofenceBar = new Chart(geoBarCanvas, {
+        type: "bar",
+        data: {
+          labels: ["Entry Events", "Exit Events", "Violations"],
+          datasets: [
+            {
+              label: "Events",
+              data: [entries, exits, violations],
+              backgroundColor: ["#0891b2", "#0f172a", "#d97706"],
+              borderRadius: 5,
+              maxBarThickness: 36
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { ticks: { color: tickColor, font: commonFont }, grid: { display: false } },
+            y: { beginAtZero: true, ticks: { color: tickColor, font: commonFont, stepSize: 1 }, grid: { color: gridColor } }
+          }
+        }
+      });
+    }
+  }
+
+  function exportBIReportCSV() {
+    const lines = [
+      ["ORBIT INTELLIGENCE — BUSINESS INTELLIGENCE REPORT"],
+      [`Generated (BD): "${formatBD(Date.now())}"`, `Device Filter: "${filterState.deviceId}"`, `Date Filter: "${filterState.preset}"`],
+      [],
+      ["SECTION A: DEVICE SUMMARY"],
+      ["Device_Name", "Device_ID", "Status", "Sync_Mode", "First_Seen_BD", "Last_Sync_BD", "Filtered_Records", "Total_Records", "Battery_Percent"],
+      ...deviceSummaryRows.map((d) =>
+        [
+          `"${d.deviceName}"`,
+          `"${d.deviceId}"`,
+          d.isOnline ? "Online" : "Offline",
+          d.syncMode,
+          `"${formatBD(d.firstSeenTs)}"`,
+          `"${formatBD(d.lastSyncTs)}"`,
+          d.filteredRecords,
+          d.totalRecords,
+          d.battery
+        ].join(",")
+      ),
+      [],
+      ["SECTION B: LOCATION RECORDS (FILTERED)"],
+      ["Time_BD", "Device_ID", "Latitude", "Longitude", "Speed_KMH", "Movement", "Accuracy_M", "Battery_Percent"],
+      ...filteredLocations.slice(0, 500).map((r) => {
+        const ts = Number(r.recorded_at) || new Date(r.created_at).getTime();
+        return [
+          `"${formatBD(ts)}"`,
+          `"${r.device_id}"`,
+          r.latitude,
+          r.longitude,
+          Number(r.speed_kmh || 0).toFixed(1),
+          `"${r.movement_type || "STILL"}"`,
+          r.accuracy_meters || "",
+          r.battery_percent || ""
+        ].join(",");
+      })
+    ];
+
+    const csvContent = "data:text/csv;charset=utf-8," + lines.map((e) => (Array.isArray(e) ? e.join(",") : e)).join("\n");
+    const link = document.createElement("a");
+    link.href = encodeURI(csvContent);
+    link.download = `ORBIT_BI_Report_${filterState.deviceId}_${Date.now()}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  }
+
+  function setText(id, val) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = val;
+  }
+
+  function renderBIReportsShell() {
+    const host = findReportsContainer();
+    if (!host || document.getElementById("bi-reports-root")) return;
+
+    host.innerHTML = `
+      <div id="bi-reports-root" class="space-y-5">
+        <!-- Top Header & Export Toolbar -->
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">Reports & Business Intelligence</h2>
+            <p id="bi-status-banner" class="text-xs text-slate-500">Initializing report engine...</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 bi-no-print">
+            <button type="button" id="bi-export-csv" class="bi-btn bi-btn-secondary">
+              <i class="fa-solid fa-file-csv text-cyan-700"></i> Export CSV
+            </button>
+            <button type="button" id="bi-download-pdf" class="bi-btn bi-btn-secondary">
+              <i class="fa-solid fa-file-pdf text-rose-600"></i> Download PDF
+            </button>
+            <button type="button" id="bi-print-report" class="bi-btn bi-btn-primary">
+              <i class="fa-solid fa-print"></i> Print Report
+            </button>
+          </div>
+        </div>
+
+        <!-- 3. Global Filter Toolbar -->
+        <div class="bi-card p-3.5 bi-no-print">
+          <div class="flex flex-wrap items-end gap-2.5">
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Device Selector</label>
+              <select id="bi-device-select" class="bi-input min-w-[170px]">
+                <option value="ALL">All Devices</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-1">Date Range</label>
+              <select id="bi-preset-select" class="bi-input min-w-[145px]">
+                <option value="TODAY">Today</option>
+                <option value="7D">Last 7 Days</option>
+                <option value="30D" selected>Last 30 Days</option>
+                <option value="ALL">All Recorded History</option>
+                <option value="CUSTOM">Custom Date Range</option>
+              </select>
+            </div>
+            <div id="bi-custom-range-box" class="hidden flex items-end gap-2">
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-600 mb-1">From</label>
+                <input type="date" id="bi-date-from" class="bi-input" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-600 mb-1">To</label>
+                <input type="date" id="bi-date-to" class="bi-input" />
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" id="bi-apply-filter" class="bi-btn bi-btn-primary">Apply Filter</button>
+              <button type="button" id="bi-reset-filter" class="bi-btn bi-btn-secondary">Reset Filter</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- A. Overview Statistics -->
+        <div>
+          <div class="bi-section-title"><span>A. Overview Statistics</span></div>
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div class="bi-card p-3.5">
+              <p class="text-xs text-slate-500 font-medium">Total Devices</p>
+              <p id="bi-ov-total-devices" class="text-2xl font-bold text-slate-900 mt-1">0</p>
+            </div>
+            <div class="bi-card p-3.5">
+              <p class="text-xs text-slate-500 font-medium">Active Devices</p>
+              <p id="bi-ov-active-devices" class="text-2xl font-bold text-cyan-700 mt-1">0</p>
+            </div>
+            <div class="bi-card p-3.5">
+              <p class="text-xs text-slate-500 font-medium">Total Recorded Locations</p>
+              <p id="bi-ov-total-locations" class="text-2xl font-bold text-slate-900 mt-1">0</p>
+            </div>
+            <div class="bi-card p-3.5">
+              <p class="text-xs text-slate-500 font-medium">Geofence Events</p>
+              <p id="bi-ov-geofence-events" class="text-2xl font-bold text-teal-700 mt-1">0</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- B. Activity Analytics & Charts -->
+        <div>
+          <div class="bi-section-title">
+            <span>B. Activity Analytics</span>
+            <div class="flex gap-3 text-xs font-normal text-slate-600">
+              <span>Daily: <strong id="bi-act-daily" class="text-slate-900">0</strong></span>
+              <span>Weekly: <strong id="bi-act-weekly" class="text-slate-900">0</strong></span>
+              <span>Monthly: <strong id="bi-act-monthly" class="text-slate-900">0</strong></span>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div class="lg:col-span-7 bi-card p-4">
+              <h4 class="text-xs font-bold text-slate-700 mb-2">Location Recording Trends</h4>
+              <div class="h-52"><canvas id="bi-chart-trends"></canvas></div>
+            </div>
+            <div class="lg:col-span-5 bi-card p-4">
+              <h4 class="text-xs font-bold text-slate-700 mb-2">Device Activity Comparison</h4>
+              <div class="h-52"><canvas id="bi-chart-device-bar"></canvas></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- C. Location Reports & D. Geofence Reports -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div class="lg:col-span-6 bi-card p-4">
+            <div class="bi-section-title"><span>C. Location Reports</span></div>
+            <div class="grid grid-cols-2 gap-3 text-xs">
+              <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
+                <span class="text-slate-500 block">Total Location Records</span>
+                <strong id="bi-loc-total" class="text-base text-slate-900">0</strong>
+              </div>
+              <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
+                <span class="text-slate-500 block">Average Stay Duration</span>
+                <strong id="bi-loc-avg-stay" class="text-base text-cyan-700">0m</strong>
+              </div>
+              <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
+                <span class="text-slate-500 block">Repeat Visits</span>
+                <strong id="bi-loc-repeat" class="text-base text-slate-900">0</strong>
+              </div>
+              <div class="p-2.5 rounded-lg bg-slate-50 border border-slate-200">
+                <span class="text-slate-500 block">Most Visited Place</span>
+                <strong id="bi-loc-most-visited" class="text-xs text-slate-900 block mt-1 truncate">None</strong>
+              </div>
+            </div>
+          </div>
+
+          <div class="lg:col-span-6 bi-card p-4">
+            <div class="bi-section-title"><span>D. Geofence Reports</span></div>
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
+              <div class="sm:col-span-5 grid grid-cols-2 gap-2 text-xs">
+                <div class="p-2 rounded bg-slate-50 border border-slate-200">
+                  <span class="text-slate-500 block text-[11px]">Zones</span>
+                  <strong id="bi-geo-total" class="text-sm text-slate-900">0</strong>
+                </div>
+                <div class="p-2 rounded bg-slate-50 border border-slate-200">
+                  <span class="text-slate-500 block text-[11px]">Entries</span>
+                  <strong id="bi-geo-entries" class="text-sm text-cyan-700">0</strong>
+                </div>
+                <div class="p-2 rounded bg-slate-50 border border-slate-200">
+                  <span class="text-slate-500 block text-[11px]">Exits</span>
+                  <strong id="bi-geo-exits" class="text-sm text-slate-900">0</strong>
+                </div>
+                <div class="p-2 rounded bg-slate-50 border border-slate-200">
+                  <span class="text-slate-500 block text-[11px]">Violations</span>
+                  <strong id="bi-geo-violations" class="text-sm text-amber-700">0</strong>
+                </div>
+              </div>
+              <div class="sm:col-span-7 h-36">
+                <canvas id="bi-chart-geofence-bar"></canvas>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- E. Device Reports -->
+        <div class="bi-card p-4">
+          <div class="bi-section-title"><span>E. Device Reports & Sync Status</span></div>
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
+            <div class="lg:col-span-3 h-44">
+              <canvas id="bi-chart-status-donut"></canvas>
+            </div>
+            <div class="lg:col-span-9 overflow-x-auto">
+              <table class="bi-table">
+                <thead>
+                  <tr>
+                    <th>Device</th>
+                    <th>Status</th>
+                    <th>Sync Mode</th>
+                    <th>First Registered</th>
+                    <th>Last Sync Time</th>
+                    <th>Records (Filtered / Total)</th>
+                    <th>Battery</th>
+                  </tr>
+                </thead>
+                <tbody id="bi-device-tbody"></tbody>
+              </table>
+              <div id="bi-device-pag"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- F. System Reports -->
+        <div class="bi-card p-4">
+          <div class="bi-section-title"><span>F. System Reports, Audit Logs & Sync Diagnostics</span></div>
+          <div class="overflow-x-auto">
+            <table class="bi-table">
+              <thead>
+                <tr>
+                  <th>Timestamp (BD)</th>
+                  <th>Report Type</th>
+                  <th>Source / Device</th>
+                  <th>Details</th>
+                </tr>
+              </thead>
+              <tbody id="bi-system-tbody"></tbody>
+            </table>
+            <div id="bi-system-pag"></div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    // Bind Toolbar & Export Events
+    document.getElementById("bi-preset-select").onchange = (e) => {
+      const box = document.getElementById("bi-custom-range-box");
+      if (e.target.value === "CUSTOM") box.classList.remove("hidden");
+      else box.classList.add("hidden");
+    };
+
+    document.getElementById("bi-apply-filter").onclick = () => {
+      filterState.deviceId = document.getElementById("bi-device-select").value;
+      filterState.preset = document.getElementById("bi-preset-select").value;
+      filterState.dateFrom = document.getElementById("bi-date-from").value;
+      filterState.dateTo = document.getElementById("bi-date-to").value;
+      applyBIReportsFilter();
+    };
+
+    document.getElementById("bi-reset-filter").onclick = () => {
+      filterState.deviceId = "ALL";
+      filterState.preset = "30D";
+      filterState.dateFrom = "";
+      filterState.dateTo = "";
+      document.getElementById("bi-device-select").value = "ALL";
+      document.getElementById("bi-preset-select").value = "30D";
+      document.getElementById("bi-date-from").value = "";
+      document.getElementById("bi-date-to").value = "";
+      document.getElementById("bi-custom-range-box").classList.add("hidden");
+      applyBIReportsFilter();
+    };
+
+    document.getElementById("bi-export-csv").onclick = exportBIReportCSV;
+    document.getElementById("bi-download-pdf").onclick = () => window.print();
+    document.getElementById("bi-print-report").onclick = () => window.print();
+
+    fetchReportData();
+  }
+
+  window.addEventListener("load", () => setTimeout(renderBIReportsShell, 900));
+  const obs = new MutationObserver(() => renderBIReportsShell());
+  obs.observe(document.body, { childList: true, subtree: true });
+})();
+</script>
 </body>
 </html>

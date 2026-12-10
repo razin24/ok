@@ -15,7 +15,7 @@
   --accent-cyan: #22d3ee;
   --accent-teal: #0284c7;
   --accent-teal-hover: #0369a1;
-  --topbar-h: 60px;
+  --topbar-h: 46px;
   --sidebar-w: 238px;
   --shadow-card: 0 4px 20px -2px rgba(0, 0, 0, 0.45), 0 0 1px 0 rgba(148, 163, 184, 0.15);
 }
@@ -557,3 +557,63 @@ html, body {
     display: none !important;
   }
 }
+/* Compact Topbar & First-Screen Full Map Fit */
+    .topbar {
+      height: 46px;
+      padding: 4px 16px;
+    }
+
+    .topbar .input-ctrl,
+    .topbar .select-ctrl,
+    .topbar .btn {
+      padding: 4px 10px;
+      font-size: 12px;
+      height: 30px;
+    }
+
+    .main-content {
+      padding: 12px 18px;
+      gap: 12px;
+    }
+
+    .tab-panel {
+      gap: 12px;
+    }
+
+    .kpi-grid {
+      gap: 10px;
+    }
+
+    .kpi-card {
+      padding: 9px 12px;
+      border-radius: 10px;
+    }
+
+    .kpi-label {
+      font-size: 10px;
+    }
+
+    .kpi-value {
+      font-size: 17px;
+      margin-top: 2px;
+    }
+
+    .overview-split {
+      gap: 12px;
+    }
+
+    .overview-split > .card {
+      padding: 12px 14px;
+    }
+
+    .overview-split .map-wrapper {
+      height: calc(100vh - 205px);
+      min-height: 330px;
+      max-height: 560px;
+    }
+
+    @media (max-width: 1023px) {
+      .overview-split .map-wrapper {
+        height: 340px;
+      }
+    }

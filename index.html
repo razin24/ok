@@ -6302,5 +6302,125 @@
   observer.observe(document.body, { childList: true, subtree: true });
 })();
 </script>
+  <script>
+(function () {
+  const SB_URL = "https://kmpmwsqljcnbuuttuide.supabase.co";
+  const SB_KEY = "sb_publishable_0-6LGSWXEdOckKggatevKg_nBrBsEs3";
+
+  function formatTimeAgo(ts) {
+    if (!ts) return "--";
+    const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+    if (diffSec < 60) return `${diffSec}s ago`;
+    const diffMin = Math.floor(diffSec / 60);
+    if (diffMin < 60) return `${diffMin}m ago`;
+    const diffHr = Math.floor(diffMin / 60);
+    if (diffHr < 24) return `${diffHr}h ago`;
+    return `${Math.floor(diffHr / 24)}d ago`;
+  }
+
+  function formatBD(ts) {
+    if (!ts) return "--";
+    return new Date(ts).toLocaleString("en-GB", {
+      timeZone: "Asia/Dhaka",
+      day: "2-digit",
+      month: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true
+    });
+  }
+
+  async function populateSyncMonitorTable() {
+    let tbody = document.getElementById("sync-monitor-body");
+
+    if (!tbody) {
+      const headings = Array.from(document.querySelectorAll("h1, h2, h3, h4"));
+      const syncHeading = headings.find((h) => /^Sync Monitor$/i.test((h.textContent || "").trim()));
+      if (syncHeading) {
+        const section = syncHeading.closest("section, div[id^='tab-'], .tab-panel") || syncHeading.parentElement;
+        if (section) tbody = section.querySelector("tbody");
+      }
+    }
+
+    if (!tbody || !window.supabase) return;
+
+    const client = window.supabase.createClient(SB_URL, SB_KEY, {
+      auth: { persistSession: true, storage: window.sessionStorage }
+    });
+
+    const [{ data: locations }, { data: controls }] = await Promise.all([
+      client.from("device_locations").select("*").order("recorded_at", { ascending: false }).limit(500),
+      client.from("device_controls").select("*")
+    ]);
+
+    const deviceMap = new Map();
+    (locations || []).forEach((r) => {
+      if (!r.device_id) return;
+      if (!deviceMap.has(r.device_id)) {
+        deviceMap.set(r.device_id, []);
+      }
+      deviceMap.get(r.device_id).push(r);
+    });
+
+    (controls || []).forEach((c) => {
+      if (c.device_id && !deviceMap.has(c.device_id)) {
+        deviceMap.set(c.device_id, []);
+      }
+    });
+
+    if (deviceMap.size === 0) {
+      tbody.innerHTML = '<tr><td colspan="5" class="p-4 text-center text-slate-500">No devices yet.</td></tr>';
+      return;
+    }
+
+    const now = Date.now();
+    let rowsHtml = "";
+
+    deviceMap.forEach((records, deviceId) => {
+      const latest = records[0] || null;
+      const ctrl = (controls || []).find((c) => c.device_id === deviceId);
+      const ts = latest ? Number(latest.recorded_at) || new Date(latest.created_at).getTime() : null;
+      const isOnline = ts ? now - ts < 10 * 60 * 1000 : false;
+      const deviceName = latest?.device_name || deviceId;
+      const battery = latest?.battery_percent != null ? `${latest.battery_percent}%` : "--";
+      const mode = ctrl?.tracking_mode || "AUTO";
+
+      rowsHtml += `
+        <tr class="border-b border-slate-800/70 hover:bg-slate-900/50">
+          <td class="p-3">
+            <div class="font-bold text-white">${deviceName}</div>
+            <div class="text-[11px] font-mono text-cyan-400">${deviceId} • Mode: ${mode}</div>
+          </td>
+          <td class="p-3">
+            <span class="rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+              isOnline
+                ? "bg-emerald-500/20 border border-emerald-500/40 text-emerald-400"
+                : "bg-rose-500/20 border border-rose-500/40 text-rose-400"
+            }">
+              ${isOnline ? "Online" : "Offline"}
+            </span>
+          </td>
+          <td class="p-3 font-mono text-xs text-slate-300">
+            ${ts ? `${formatTimeAgo(ts)} (${formatBD(ts)})` : "Never"}
+          </td>
+          <td class="p-3 font-mono text-xs text-cyan-300">${records.length}</td>
+          <td class="p-3 font-mono text-xs text-slate-200">${battery}</td>
+        </tr>`;
+    });
+
+    tbody.innerHTML = rowsHtml;
+  }
+
+  window.addEventListener("load", () => setTimeout(populateSyncMonitorTable, 1000));
+  setInterval(populateSyncMonitorTable, 20000);
+  const obs = new MutationObserver(() => {
+    const tbody = document.getElementById("sync-monitor-body");
+    if (tbody && /No devices yet/i.test(tbody.textContent || "")) {
+      populateSyncMonitorTable();
+    }
+  });
+  obs.observe(document.body, { childList: true, subtree: true });
+})();
+</script>
 </body>
 </html>

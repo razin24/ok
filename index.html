@@ -710,20 +710,20 @@
   <div id="login-screen" class="auth-screen">
     <div class="auth-card">
       <div style="margin-bottom: 18px;">
-        <div class="brand-title" style="font-size: 18px;">ORBIT <span class="brand-accent">Intelligence</span></div>
-        <p style="color: #94a3b8; font-size: 12px; margin: 4px 0 0;">Authorized Location Intelligence CRM</p>
+        <div class="brand-title" style="font-size: 18px;">ORBIT <span class="brand-accent">Radar</span></div>
+        <p style="color: #94a3b8; font-size: 12px; margin: 4px 0 0;">Top Secret HQ: Strictly No Aliens Allowed</p>
       </div>
       <form id="login-form" style="display: flex; flex-direction: column; gap: 12px;">
         <div>
-          <label for="admin-email" style="display: block; font-size: 11px; color: #94a3b8; margin-bottom: 4px;">Admin Email</label>
+          <label for="admin-email" style="display: block; font-size: 11px; color: #94a3b8; margin-bottom: 4px;">Boss Email</label>
           <input type="email" id="admin-email" required autocomplete="email" placeholder="razinhowlader272@gmail.com" class="input-ctrl" style="width: 100%;" />
         </div>
         <div>
-          <label for="admin-password" style="display: block; font-size: 11px; color: #94a3b8; margin-bottom: 4px;">Password</label>
+          <label for="admin-password" style="display: block; font-size: 11px; color: #94a3b8; margin-bottom: 4px;">Secret Passcode</label>
           <input type="password" id="admin-password" required autocomplete="current-password" placeholder="••••••••" class="input-ctrl" style="width: 100%;" />
         </div>
         <p id="login-error" class="hidden" style="color: #fb7185; font-size: 12px; margin: 0;"></p>
-        <button type="submit" id="login-btn" class="btn btn-primary" style="width: 100%; padding: 9px;">Authenticate & Enter CRM</button>
+        <button type="submit" id="login-btn" class="btn btn-primary" style="width: 100%; padding: 9px;">Unlock the Radar</button>
       </form>
     </div>
   </div>
@@ -737,22 +737,22 @@
         <button type="button" id="mobile-menu-btn" aria-label="Toggle Menu" class="btn mobile-only">
           <i class="fa-solid fa-bars"></i>
         </button>
-        <span class="brand-title">ORBIT <span class="brand-accent">Intelligence</span></span>
-        <span class="status-pill hide-sm"><span class="status-dot"></span> System Online</span>
+        <span class="brand-title">ORBIT <span class="brand-accent">Radar</span></span>
+        <span class="status-pill hide-sm"><span class="status-dot"></span> Satellites Awake</span>
         <select id="device-selector" aria-label="Select Device" class="select-ctrl">
-          <option value="ALL">All Paired Devices</option>
+          <option value="ALL">All Gadgets</option>
         </select>
       </div>
 
       <div class="topbar-right">
-        <input type="search" id="topbar-search-input" placeholder="Search device or lat, lng..." class="input-ctrl hide-sm" style="width: 215px;" />
-        <button type="button" id="topbar-refresh-btn" title="Refresh Telemetry" class="btn">
+        <input type="search" id="topbar-search-input" placeholder="Hunt device or lat, lng..." class="input-ctrl hide-sm" style="width: 215px;" />
+        <button type="button" id="topbar-refresh-btn" title="Wake Up Satellites" class="btn">
           <i class="fa-solid fa-rotate"></i>
         </button>
-        <button type="button" id="topbar-bell-btn" title="Notifications" class="btn">
+        <button type="button" id="topbar-bell-btn" title="Drama & Alerts" class="btn">
           <i class="fa-solid fa-bell"></i>
         </button>
-        <span id="admin-email-display" class="font-mono hide-sm" style="font-size: 11px; color: #94a3b8;">Admin</span>
+        <span id="admin-email-display" class="font-mono hide-sm" style="font-size: 11px; color: #94a3b8;">Boss</span>
       </div>
     </header>
 
@@ -763,44 +763,44 @@
       <aside id="app-sidebar" class="sidebar">
         <nav class="nav-list">
           <button type="button" class="nav-btn nav-active" data-tab="overview">
-            <span><i class="fa-solid fa-house" style="width: 18px;"></i> Overview</span>
+            <span><i class="fa-solid fa-house" style="width: 18px;"></i> Command Deck</span>
           </button>
           <button type="button" class="nav-btn" data-tab="livemap">
-            <span><i class="fa-solid fa-location-dot" style="width: 18px;"></i> Live Map</span>
+            <span><i class="fa-solid fa-location-dot" style="width: 18px;"></i> Big Map</span>
           </button>
           <button type="button" class="nav-btn" data-tab="route">
-            <span><i class="fa-solid fa-route" style="width: 18px;"></i> Movement Route</span>
+            <span><i class="fa-solid fa-route" style="width: 18px;"></i> Time Machine</span>
           </button>
           <button type="button" class="nav-btn" data-tab="history">
-            <span><i class="fa-solid fa-clock-rotate-left" style="width: 18px;"></i> Location History</span>
+            <span><i class="fa-solid fa-clock-rotate-left" style="width: 18px;"></i> Footprints</span>
           </button>
           <button type="button" class="nav-btn" data-tab="geofence">
-            <span><i class="fa-solid fa-draw-polygon" style="width: 18px;"></i> Geofence Manager</span>
+            <span><i class="fa-solid fa-draw-polygon" style="width: 18px;"></i> Invisible Fences</span>
           </button>
           <button type="button" class="nav-btn" data-tab="stops">
-            <span><i class="fa-solid fa-map-pin" style="width: 18px;"></i> Visit Analytics</span>
+            <span><i class="fa-solid fa-map-pin" style="width: 18px;"></i> Chai Breaks</span>
             <span id="stops-count-badge" class="nav-badge">0</span>
           </button>
           <button type="button" class="nav-btn" data-tab="reports">
-            <span><i class="fa-solid fa-chart-column" style="width: 18px;"></i> Reports & Analytics</span>
+            <span><i class="fa-solid fa-chart-column" style="width: 18px;"></i> Nerd Stats</span>
           </button>
           <button type="button" class="nav-btn" data-tab="sync">
-            <span><i class="fa-solid fa-arrows-rotate" style="width: 18px;"></i> Sync Monitor</span>
+            <span><i class="fa-solid fa-arrows-rotate" style="width: 18px;"></i> Pulse Check</span>
           </button>
           <button type="button" class="nav-btn" data-tab="notifications">
-            <span><i class="fa-solid fa-bell" style="width: 18px;"></i> Notifications</span>
+            <span><i class="fa-solid fa-bell" style="width: 18px;"></i> Drama Alerts</span>
             <span id="alert-badge" class="nav-badge hidden">0</span>
           </button>
           <button type="button" class="nav-btn" data-tab="settings">
-            <span><i class="fa-solid fa-gear" style="width: 18px;"></i> Settings</span>
+            <span><i class="fa-solid fa-gear" style="width: 18px;"></i> Tweak Matrix</span>
           </button>
           <button type="button" class="nav-btn" data-tab="profile">
-            <span><i class="fa-solid fa-user-shield" style="width: 18px;"></i> Admin Profile</span>
+            <span><i class="fa-solid fa-user-shield" style="width: 18px;"></i> Boss Profile</span>
           </button>
         </nav>
 
         <div class="card" style="padding: 10px; font-size: 11px;">
-          <div style="color: #34d399; font-weight: 700;">All Systems Online</div>
+          <div style="color: #34d399; font-weight: 700;">Hamsters Running Smoothly</div>
           <div id="bd-clock" class="font-mono" style="color: #94a3b8; margin-top: 3px;">--</div>
         </div>
       </aside>
@@ -810,50 +810,49 @@
 
         <!-- 1. OVERVIEW TAB -->
         <section id="tab-overview" class="tab-panel">
-        
-
           <!-- 6 KPI Cards -->
           <div class="kpi-grid">
             <div class="kpi-card">
-              <div class="kpi-label"><i class="fa-solid fa-mobile-screen" style="color: #94a3b8; margin-right: 4px;"></i> Total Devices</div>
+              <div class="kpi-label"><i class="fa-solid fa-mobile-screen" style="color: #94a3b8; margin-right: 4px;"></i> Total Gadgets</div>
               <div id="stat-total-devices" class="kpi-value font-mono">0</div>
             </div>
             <div class="kpi-card">
-              <div class="kpi-label"><i class="fa-solid fa-signal" style="color: #34d399; margin-right: 4px;"></i> Online Devices</div>
+              <div class="kpi-label"><i class="fa-solid fa-signal" style="color: #34d399; margin-right: 4px;"></i> Awake & Kicking</div>
               <div id="stat-online-devices" class="kpi-value font-mono" style="color: #34d399;">0</div>
             </div>
             <div class="kpi-card">
-              <div class="kpi-label"><i class="fa-solid fa-power-off" style="color: #fb7185; margin-right: 4px;"></i> Offline Devices</div>
+              <div class="kpi-label"><i class="fa-solid fa-power-off" style="color: #fb7185; margin-right: 4px;"></i> Taking a Nap</div>
               <div id="stat-offline-devices" class="kpi-value font-mono" style="color: #fb7185;">0</div>
             </div>
             <div class="kpi-card">
-              <div class="kpi-label"><i class="fa-solid fa-gauge-high" style="color: #22d3ee; margin-right: 4px;"></i> Current Speed</div>
+              <div class="kpi-label"><i class="fa-solid fa-gauge-high" style="color: #22d3ee; margin-right: 4px;"></i> Zoomies (Speed)</div>
               <div id="stat-speed" class="kpi-value font-mono" style="color: #22d3ee;">0.0 km/h</div>
             </div>
             <div class="kpi-card">
-              <div class="kpi-label"><i class="fa-solid fa-battery-three-quarters" style="color: #fbbf24; margin-right: 4px;"></i> Battery</div>
+              <div class="kpi-label"><i class="fa-solid fa-battery-three-quarters" style="color: #fbbf24; margin-right: 4px;"></i> Juice Left</div>
               <div id="stat-battery" class="kpi-value font-mono">--%</div>
               <div style="width: 100%; height: 4px; background: #1e293b; border-radius: 99px; margin-top: 6px; overflow: hidden;">
                 <div id="stat-battery-bar" style="width: 0%; height: 100%; background: #10b981; transition: width 0.3s ease;"></div>
               </div>
             </div>
             <div class="kpi-card">
-              <div class="kpi-label"><i class="fa-regular fa-clock" style="color: #a78bfa; margin-right: 4px;"></i> Last Update</div>
+              <div class="kpi-label"><i class="fa-regular fa-clock" style="color: #a78bfa; margin-right: 4px;"></i> Last Spotted</div>
               <div id="stat-last-update" class="kpi-value font-mono" style="font-size: 15px;">--</div>
             </div>
           </div>
 
           <!-- Main Split: Full-Bleed Live Map + Device Control Card -->
           <div class="overview-split">
-            <div class="card" style="display: flex; flex-direction: column; gap: 12px;">
+            <div class="card" style="display: flex; flex-direction: column; gap: 10px;">
               <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;">
                 <div style="display: flex; align-items: center; gap: 8px;">
-                  <strong style="font-size: 14px;">Live Location Map</strong>
-                  <span style="font-size: 11px; color: #64748b;">OpenStreetMap + OSRM Road Snap</span>
+                  <strong style="font-size: 14px;">Live Radar Map</strong>
+                  <span style="font-size: 11px; color: #64748b;">Snapped to Real Roads</span>
                 </div>
                 <div style="display: flex; gap: 6px;">
-                  <button type="button" id="btn-go-live" class="btn btn-primary"><i class="fa-solid fa-crosshairs"></i> Go Live</button>
-                  <button type="button" id="btn-center-map" class="btn"><i class="fa-solid fa-location-arrow"></i> Locate Now</button>
+                  <button type="button" id="btn-copy-coords" class="btn" title="Copy Coordinates"><i class="fa-regular fa-copy"></i> Copy Pin</button>
+                  <button type="button" id="btn-go-live" class="btn btn-primary"><i class="fa-solid fa-crosshairs"></i> Snap Target</button>
+                  <button type="button" id="btn-center-map" class="btn"><i class="fa-solid fa-location-arrow"></i> Find Now</button>
                 </div>
               </div>
               <div class="map-wrapper">
@@ -861,64 +860,64 @@
               </div>
             </div>
 
-            <div class="card" style="display: flex; flex-direction: column; justify-content: space-between; gap: 12px;">
-              <div style="display: flex; flex-direction: column; gap: 10px;">
-                <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-subtle); padding-bottom: 8px;">
-                  <strong style="font-size: 13.5px;">Device Details</strong>
-                  <span id="detail-status-badge" style="font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: rgba(244,63,94,0.15);">Offline</span>
+            <div class="card" style="display: flex; flex-direction: column; justify-content: space-between; gap: 10px;">
+              <div style="display: flex; flex-direction: column; gap: 8px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-subtle); padding-bottom: 6px;">
+                  <strong style="font-size: 13.5px;">Target Dossier</strong>
+                  <span id="detail-status-badge" style="font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: rgba(244,63,94,0.15);">Napping</span>
                 </div>
                 <div>
-                  <div id="detail-device-name" style="font-size: 16px; font-weight: 700; color: #ffffff;">--</div>
-                  <div id="detail-device-id" class="font-mono" style="font-size: 11px; color: #22d3ee;">ID: --</div>
-                  <div id="detail-coords" class="font-mono" style="font-size: 11.5px; color: #94a3b8; margin-top: 3px;">0.00000, 0.00000</div>
+                  <div id="detail-device-name" style="font-size: 15px; font-weight: 700; color: #ffffff;">--</div>
+                  <div id="detail-device-id" class="font-mono" style="font-size: 11px; color: #22d3ee;">CODE: --</div>
+                  <div id="detail-coords" class="font-mono" style="font-size: 11px; color: #94a3b8; margin-top: 2px;">0.00000, 0.00000</div>
                 </div>
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 12px; background: rgba(6,11,22,0.65); padding: 10px; border-radius: 8px; border: 1px solid var(--border-subtle);">
-                  <div><span style="color: #64748b; font-size: 10.5px; display: block;">ACCURACY</span><strong id="detail-accuracy" class="font-mono">--</strong></div>
-                  <div><span style="color: #64748b; font-size: 10.5px; display: block;">SPEED</span><strong id="detail-speed" class="font-mono">--</strong></div>
-                  <div><span style="color: #64748b; font-size: 10.5px; display: block;">MOVEMENT</span><strong id="detail-movement" style="color: #34d399;">--</strong></div>
-                  <div><span style="color: #64748b; font-size: 10.5px; display: block;">DEVICE MODEL</span><strong id="detail-model">--</strong></div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 11.5px; background: rgba(6,11,22,0.65); padding: 8px; border-radius: 8px; border: 1px solid var(--border-subtle);">
+                  <div><span style="color: #64748b; font-size: 10px; display: block;">GPS GUESS</span><strong id="detail-accuracy" class="font-mono">--</strong></div>
+                  <div><span style="color: #64748b; font-size: 10px; display: block;">PACE</span><strong id="detail-speed" class="font-mono">--</strong></div>
+                  <div><span style="color: #64748b; font-size: 10px; display: block;">VIBE</span><strong id="detail-movement" style="color: #34d399;">--</strong></div>
+                  <div><span style="color: #64748b; font-size: 10px; display: block;">HARDWARE</span><strong id="detail-model">--</strong></div>
                 </div>
-                <div id="detail-last-sync" class="font-mono" style="font-size: 11px; color: #94a3b8;">Last sync: --</div>
+                <div id="detail-last-sync" class="font-mono" style="font-size: 11px; color: #94a3b8;">Last ping: --</div>
                 <a id="open-google-maps-btn" href="#" target="_blank" rel="noopener noreferrer" class="btn" style="width: 100%;">
                   <i class="fa-solid fa-up-right-from-square"></i> Open in Google Maps
                 </a>
               </div>
 
-              <div style="border-top: 1px solid var(--border-subtle); padding-top: 12px; display: flex; flex-direction: column; gap: 9px;">
-                <strong style="font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: #94a3b8;">Remote Device Controls</strong>
-                <label style="display: flex; align-items: center; justify-content: space-between; font-size: 12.5px; cursor: pointer;">
-                  <span>GPS Tracking Active</span>
+              <div style="border-top: 1px solid var(--border-subtle); padding-top: 10px; display: flex; flex-direction: column; gap: 8px;">
+                <strong style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: #94a3b8;">Remote Gadget Controls</strong>
+                <label style="display: flex; align-items: center; justify-content: space-between; font-size: 12px; cursor: pointer;">
+                  <span>Radar Tracking On</span>
                   <input type="checkbox" id="ctrl-tracking-enabled" checked />
                 </label>
                 <select id="ctrl-tracking-mode" aria-label="Tracking Mode" class="select-ctrl" style="width: 100%;">
-                  <option value="AUTO">Auto Mode (Adaptive)</option>
-                  <option value="FAST">Fast (Every 25 sec)</option>
-                  <option value="ECO">Eco (Battery Saver)</option>
+                  <option value="AUTO">Smart Auto Mode</option>
+                  <option value="FAST">Turbo (Every 25 sec)</option>
+                  <option value="ECO">Lazy (Battery Saver)</option>
                 </select>
-                <div style="display: flex; gap: 8px;">
-                  <button type="button" id="ctrl-ping-btn" class="btn btn-primary" style="flex: 1;"><i class="fa-solid fa-bolt"></i> Force Ping</button>
-                  <button type="button" id="delete-device-btn" class="btn btn-danger"><i class="fa-solid fa-trash"></i> Delete</button>
+                <div style="display: flex; gap: 6px;">
+                  <button type="button" id="ctrl-ping-btn" class="btn btn-primary" style="flex: 1;"><i class="fa-solid fa-bolt"></i> Poke Device</button>
+                  <button type="button" id="delete-device-btn" class="btn btn-danger"><i class="fa-solid fa-trash"></i> Nuke</button>
                 </div>
               </div>
             </div>
           </div>
 
           <!-- Bottom Row: Recent Telemetry Feed + 24h Activity Pulse -->
-          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px;">
+          <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px;">
             <div class="card" style="display: flex; flex-direction: column; gap: 10px;">
               <div style="display: flex; justify-content: space-between; align-items: center;">
-                <strong style="font-size: 13px;"><i class="fa-solid fa-wave-square" style="color: #22d3ee; margin-right: 6px;"></i> Recent Telemetry Stream</strong>
+                <strong style="font-size: 13px;"><i class="fa-solid fa-wave-square" style="color: #22d3ee; margin-right: 6px;"></i> Fresh Breadcrumbs</strong>
                 <span style="font-size: 11px; color: #64748b;">Latest 5 Pings</span>
               </div>
               <div id="overview-recent-feed" style="display: flex; flex-direction: column; gap: 6px;">
-                <div style="color: #64748b; font-size: 12px;">Waiting for telemetry stream...</div>
+                <div style="color: #64748b; font-size: 12px;">Waiting for breadcrumbs...</div>
               </div>
             </div>
 
             <div class="card" style="display: flex; flex-direction: column; gap: 10px;">
               <div style="display: flex; justify-content: space-between; align-items: center;">
-                <strong style="font-size: 13px;"><i class="fa-solid fa-chart-simple" style="color: #34d399; margin-right: 6px;"></i> 24-Hour Signal Pulse</strong>
-                <span style="font-size: 11px; color: #64748b;">Hourly Ping Frequency</span>
+                <strong style="font-size: 13px;"><i class="fa-solid fa-chart-simple" style="color: #34d399; margin-right: 6px;"></i> 24-Hour Heartbeat</strong>
+                <span style="font-size: 11px; color: #64748b;">Pings per Hour</span>
               </div>
               <div style="height: 155px; position: relative;">
                 <canvas id="overview-pulse-chart"></canvas>
@@ -931,10 +930,10 @@
         <section id="tab-livemap" class="tab-panel hidden">
           <div class="card" style="display: flex; flex-direction: column; gap: 10px;">
             <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
-              <strong style="font-size: 14px;">Full-Screen Live Telemetry Map</strong>
+              <strong style="font-size: 14px;">Giant Live Radar Map</strong>
               <div style="display: flex; gap: 8px;">
-                <button type="button" id="btn-fullmap-golive" class="btn btn-primary">Go Live</button>
-                <button type="button" id="btn-fullmap-fullscreen" class="btn">Fullscreen</button>
+                <button type="button" id="btn-fullmap-golive" class="btn btn-primary">Snap Target</button>
+                <button type="button" id="btn-fullmap-fullscreen" class="btn">Max Screen</button>
               </div>
             </div>
             <div class="map-wrapper map-wrapper-lg">
@@ -947,7 +946,7 @@
         <section id="tab-route" class="tab-panel hidden">
           <div id="route-panel-card" class="card" style="display: flex; flex-direction: column; gap: 12px;">
             <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;">
-              <strong style="font-size: 14px;">Interactive Movement Route & Playback</strong>
+              <strong style="font-size: 14px;">Time Machine: Route Replay</strong>
               <div style="display: flex; gap: 8px;">
                 <select id="route-range-select" aria-label="Route Time Range" class="select-ctrl">
                   <option value="1">Last 1 Hour</option>
@@ -955,7 +954,7 @@
                   <option value="12">Last 12 Hours</option>
                   <option value="24" selected>Last 24 Hours</option>
                 </select>
-                <button type="button" id="route-fullscreen-btn" class="btn">Fullscreen</button>
+                <button type="button" id="route-fullscreen-btn" class="btn">Max Screen</button>
               </div>
             </div>
 
@@ -964,22 +963,22 @@
             </div>
 
             <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px; background: #060d1a; padding: 10px; border-radius: 8px; border: 1px solid rgba(51,65,85,0.8);">
-              <button type="button" id="route-play-btn" class="btn btn-primary">Play</button>
-              <button type="button" id="route-replay-btn" class="btn">Replay</button>
+              <button type="button" id="route-play-btn" class="btn btn-primary">Roll Tape</button>
+              <button type="button" id="route-replay-btn" class="btn">Rewind</button>
               <select id="route-speed-select" aria-label="Playback Speed" class="select-ctrl">
-                <option value="1">1x</option>
-                <option value="2">2x</option>
-                <option value="4">4x</option>
+                <option value="1">1x Normal</option>
+                <option value="2">2x Fast</option>
+                <option value="4">4x Turbo</option>
               </select>
               <input type="range" id="route-slider" aria-label="Route Timeline" min="0" max="0" value="0" style="flex: 1; min-width: 140px;" />
-              <span id="route-playback-info" class="font-mono" style="font-size: 11px; color: #22d3ee;">Point 0/0</span>
+              <span id="route-playback-info" class="font-mono" style="font-size: 11px; color: #22d3ee;">Pin 0/0</span>
             </div>
 
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px;">
-              <div class="kpi-card"><div class="kpi-label">Total Distance</div><div id="route-stat-dist" class="kpi-value font-mono">0.00 km</div></div>
-              <div class="kpi-card"><div class="kpi-label">Average Speed</div><div id="route-stat-avg" class="kpi-value font-mono">0.0 km/h</div></div>
-              <div class="kpi-card"><div class="kpi-label">Max Speed</div><div id="route-stat-max" class="kpi-value font-mono">0.0 km/h</div></div>
-              <div class="kpi-card"><div class="kpi-label">GPS Points</div><div id="route-stat-pts" class="kpi-value font-mono">0</div></div>
+              <div class="kpi-card"><div class="kpi-label">Ground Covered</div><div id="route-stat-dist" class="kpi-value font-mono">0.00 km</div></div>
+              <div class="kpi-card"><div class="kpi-label">Cruising Pace</div><div id="route-stat-avg" class="kpi-value font-mono">0.0 km/h</div></div>
+              <div class="kpi-card"><div class="kpi-label">Top Speed</div><div id="route-stat-max" class="kpi-value font-mono">0.0 km/h</div></div>
+              <div class="kpi-card"><div class="kpi-label">Breadcrumbs</div><div id="route-stat-pts" class="kpi-value font-mono">0</div></div>
             </div>
           </div>
         </section>
@@ -988,16 +987,16 @@
         <section id="tab-history" class="tab-panel hidden">
           <div class="card" style="display: flex; flex-direction: column; gap: 12px;">
             <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;">
-              <strong style="font-size: 14px;">Location History Records</strong>
+              <strong style="font-size: 14px;">The Digital Footprints</strong>
               <div style="display: flex; flex-wrap: wrap; gap: 8px;">
-                <input type="text" id="hist-search-input" placeholder="Search device or lat, lng..." class="input-ctrl" />
+                <input type="text" id="hist-search-input" placeholder="Search gadget or lat, lng..." class="input-ctrl" />
                 <select id="hist-movement-filter" aria-label="Filter Movement Type" class="select-ctrl">
-                  <option value="ALL">All Movements</option>
+                  <option value="ALL">All Vibes</option>
                   <option value="WALKING">WALKING</option>
                   <option value="IN_VEHICLE">IN_VEHICLE</option>
                   <option value="STILL">STILL</option>
                 </select>
-                <button type="button" id="hist-export-btn" class="btn btn-primary">Export CSV</button>
+                <button type="button" id="hist-export-btn" class="btn btn-primary">Grab CSV</button>
               </div>
             </div>
 
@@ -1005,13 +1004,13 @@
               <table class="data-table">
                 <thead>
                   <tr>
-                    <th>Timestamp (BD)</th>
-                    <th>Device</th>
+                    <th>Time (BD)</th>
+                    <th>Gadget</th>
                     <th>Coordinates</th>
-                    <th>Speed</th>
-                    <th>Movement</th>
-                    <th>Accuracy</th>
-                    <th>Battery</th>
+                    <th>Pace</th>
+                    <th>Vibe</th>
+                    <th>GPS Guess</th>
+                    <th>Juice</th>
                     <th>Map</th>
                   </tr>
                 </thead>
@@ -1020,10 +1019,10 @@
             </div>
 
             <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; color: #94a3b8;">
-              <span id="hist-page-info">Showing 0 records</span>
+              <span id="hist-page-info">Showing 0 footprints</span>
               <div style="display: flex; gap: 6px;">
-                <button type="button" id="hist-prev-btn" class="btn">Previous</button>
-                <button type="button" id="hist-next-btn" class="btn">Next</button>
+                <button type="button" id="hist-prev-btn" class="btn">Back</button>
+                <button type="button" id="hist-next-btn" class="btn">Forward</button>
               </div>
             </div>
           </div>
@@ -1035,25 +1034,25 @@
             <div class="card" style="display: flex; flex-direction: column; gap: 10px;">
               <div style="display: flex; gap: 8px;">
                 <input type="text" id="geo-search-input" placeholder="Search place or paste lat, lng..." class="input-ctrl" style="flex: 1;" />
-                <button type="button" id="geo-search-btn" class="btn btn-primary">Search</button>
+                <button type="button" id="geo-search-btn" class="btn btn-primary">Find Spot</button>
               </div>
-              <div id="geo-selected-coords" class="font-mono" style="font-size: 11px; color: #22d3ee;">Click map or search to set zone center</div>
+              <div id="geo-selected-coords" class="font-mono" style="font-size: 11px; color: #22d3ee;">Tap map or search to drop an invisible fence</div>
               <div class="map-wrapper">
                 <div id="geofence-map"></div>
               </div>
             </div>
 
             <div class="card" style="display: flex; flex-direction: column; gap: 10px;">
-              <strong style="font-size: 13px;">Create Geofence Zone</strong>
-              <input type="text" id="geo-name" placeholder="Zone Name (e.g., Home Area)" class="input-ctrl" />
+              <strong style="font-size: 13px;">Draw Invisible Fence</strong>
+              <input type="text" id="geo-name" placeholder="Spot Name (e.g., Cha Shop, Home)" class="input-ctrl" />
               <select id="geo-radius" aria-label="Geofence Radius" class="select-ctrl">
                 <option value="100">100 meters</option>
                 <option value="200" selected>200 meters</option>
                 <option value="500">500 meters</option>
                 <option value="1000">1000 meters</option>
               </select>
-              <button type="button" id="geo-save-btn" class="btn btn-primary">Save Geofence</button>
-              <strong style="font-size: 12px; margin-top: 8px;">Saved Zones</strong>
+              <button type="button" id="geo-save-btn" class="btn btn-primary">Lock Fence</button>
+              <strong style="font-size: 12px; margin-top: 8px;">Active Fences</strong>
               <div id="saved-geofences-list" style="display: flex; flex-direction: column; gap: 8px;"></div>
             </div>
           </div>
@@ -1063,29 +1062,28 @@
         <section id="tab-stops" class="tab-panel hidden">
           <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px;">
             <div class="kpi-card">
-              <div class="kpi-label">Detected Stationary Stops (30m / 10m+)</div>
+              <div class="kpi-label">Chai & Chill Stops (30m / 10m+)</div>
               <div id="va-total-stops" class="kpi-value font-mono">0</div>
             </div>
             <div class="kpi-card">
-              <div class="kpi-label">Cumulative Stay Duration</div>
+              <div class="kpi-label">Total Hangout Time</div>
               <div id="va-total-duration" class="kpi-value font-mono" style="color: #fbbf24;">0 mins</div>
             </div>
           </div>
           <div id="full-stops-container" style="display: flex; flex-direction: column; gap: 10px;"></div>
         </section>
 
-      <!-- 7. REPORTS & ANALYTICS (EXECUTIVE LIGHT BI SUITE) TAB -->
+        <!-- 7. REPORTS & ANALYTICS (LIGHT BI) TAB -->
         <section id="tab-reports" class="tab-panel hidden">
           <div class="bi-light-shell">
-            <!-- Executive Report Header -->
             <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; border-bottom: 1px solid #e2e8f0; padding-bottom: 14px;">
               <div>
                 <div style="display: flex; align-items: center; gap: 8px;">
-                  <span style="background: #e0f2fe; color: #0369a1; font-size: 10px; font-weight: 700; padding: 3px 8px; border-radius: 5px; letter-spacing: 0.05em;">EXECUTIVE ANALYTICS</span>
+                  <span style="background: #e0f2fe; color: #0369a1; font-size: 10px; font-weight: 700; padding: 3px 8px; border-radius: 5px; letter-spacing: 0.05em;">NERD STATS</span>
                   <span id="bi-report-period-badge" class="font-mono" style="font-size: 11px; color: #64748b;">Scope: Last 30 Days</span>
                 </div>
-                <h2 style="font-size: 19px; font-weight: 700; color: #0f172a; margin: 4px 0 2px; letter-spacing: -0.02em;">Reports & Business Intelligence</h2>
-                <p style="font-size: 12px; color: #475569; margin: 0;">Comprehensive telemetry metrics, movement distribution, and fleet efficiency report</p>
+                <h2 style="font-size: 19px; font-weight: 700; color: #0f172a; margin: 4px 0 2px; letter-spacing: -0.02em;">Nerd Stats & Charts</h2>
+                <p style="font-size: 12px; color: #475569; margin: 0;">Fancy graphs to prove your gadgets actually moved today</p>
               </div>
 
               <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px;">
@@ -1096,7 +1094,7 @@
                   <option value="90">Last 90 Days</option>
                 </select>
                 <button type="button" id="bi-export-csv-btn" class="btn" style="background: #ffffff; color: #0f172a; border-color: #cbd5e1;">
-                  <i class="fa-solid fa-file-csv" style="color: #0891b2;"></i> Export CSV
+                  <i class="fa-solid fa-file-csv" style="color: #0891b2;"></i> Grab CSV
                 </button>
                 <button type="button" id="bi-print-btn" class="btn btn-primary">
                   <i class="fa-solid fa-print"></i> Print / PDF
@@ -1104,51 +1102,49 @@
               </div>
             </div>
 
-            <!-- 6 Executive KPI Cards -->
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px;">
               <div class="bi-light-card" style="border-top: 3px solid #0891b2;">
-                <div style="font-size: 10.5px; font-weight: 700; color: #64748b; letter-spacing: 0.04em;">TELEMETRY PINGS</div>
+                <div style="font-size: 10.5px; font-weight: 700; color: #64748b; letter-spacing: 0.04em;">TOTAL PINGS</div>
                 <div id="bi-total-records" class="font-mono" style="font-size: 22px; font-weight: 700; color: #0f172a; margin: 4px 0 2px;">0</div>
                 <div id="bi-avg-daily-pings" style="font-size: 11px; color: #0891b2; font-weight: 500;">0 pings / day</div>
               </div>
 
               <div class="bi-light-card" style="border-top: 3px solid #059669;">
-                <div style="font-size: 10.5px; font-weight: 700; color: #64748b; letter-spacing: 0.04em;">ESTIMATED DISTANCE</div>
+                <div style="font-size: 10.5px; font-weight: 700; color: #64748b; letter-spacing: 0.04em;">ROAD COVERED</div>
                 <div id="bi-total-distance" class="font-mono" style="font-size: 22px; font-weight: 700; color: #0f172a; margin: 4px 0 2px;">0.00 km</div>
-                <div id="bi-moving-ratio" style="font-size: 11px; color: #059669; font-weight: 500;">0% active transit</div>
+                <div id="bi-moving-ratio" style="font-size: 11px; color: #059669; font-weight: 500;">0% on the move</div>
               </div>
 
               <div class="bi-light-card" style="border-top: 3px solid #4f46e5;">
-                <div style="font-size: 10.5px; font-weight: 700; color: #64748b; letter-spacing: 0.04em;">AVG / MAX SPEED</div>
+                <div style="font-size: 10.5px; font-weight: 700; color: #64748b; letter-spacing: 0.04em;">CRUISING / TOP PACE</div>
                 <div id="bi-avg-speed" class="font-mono" style="font-size: 22px; font-weight: 700; color: #0f172a; margin: 4px 0 2px;">0.0 km/h</div>
                 <div id="bi-max-speed" style="font-size: 11px; color: #4f46e5; font-weight: 500;">Peak: 0.0 km/h</div>
               </div>
 
               <div class="bi-light-card" style="border-top: 3px solid #d97706;">
-                <div style="font-size: 10.5px; font-weight: 700; color: #64748b; letter-spacing: 0.04em;">STATIONARY STOPS</div>
+                <div style="font-size: 10.5px; font-weight: 700; color: #64748b; letter-spacing: 0.04em;">CHAI BREAKS</div>
                 <div id="bi-total-stops" class="font-mono" style="font-size: 22px; font-weight: 700; color: #0f172a; margin: 4px 0 2px;">0</div>
-                <div id="bi-stay-duration" style="font-size: 11px; color: #d97706; font-weight: 500;">Total stay: 0 mins</div>
+                <div id="bi-stay-duration" style="font-size: 11px; color: #d97706; font-weight: 500;">Total chill: 0 mins</div>
               </div>
 
               <div class="bi-light-card" style="border-top: 3px solid #0284c7;">
-                <div style="font-size: 10.5px; font-weight: 700; color: #64748b; letter-spacing: 0.04em;">GEOFENCES & ALERTS</div>
+                <div style="font-size: 10.5px; font-weight: 700; color: #64748b; letter-spacing: 0.04em;">FENCES & DRAMA</div>
                 <div id="bi-total-geofences" class="font-mono" style="font-size: 22px; font-weight: 700; color: #0f172a; margin: 4px 0 2px;">0</div>
-                <div id="bi-total-alerts-sub" style="font-size: 11px; color: #dc2626; font-weight: 500;">0 triggered alerts</div>
+                <div id="bi-total-alerts-sub" style="font-size: 11px; color: #dc2626; font-weight: 500;">0 alerts triggered</div>
               </div>
 
               <div class="bi-light-card" style="border-top: 3px solid #475569;">
-                <div style="font-size: 10.5px; font-weight: 700; color: #64748b; letter-spacing: 0.04em;">GPS PRECISION & BATTERY</div>
+                <div style="font-size: 10.5px; font-weight: 700; color: #64748b; letter-spacing: 0.04em;">GPS ACCURACY & JUICE</div>
                 <div id="bi-avg-accuracy" class="font-mono" style="font-size: 22px; font-weight: 700; color: #0f172a; margin: 4px 0 2px;">-- m</div>
-                <div id="bi-avg-battery" style="font-size: 11px; color: #475569; font-weight: 500;">Avg Battery: --%</div>
+                <div id="bi-avg-battery" style="font-size: 11px; color: #475569; font-weight: 500;">Avg Juice: --%</div>
               </div>
             </div>
 
-            <!-- Primary Daily Activity Trend Chart -->
             <div class="bi-light-card">
               <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
                 <div>
-                  <strong style="font-size: 13.5px; color: #0f172a;">Daily Telemetry Volume Trend</strong>
-                  <div style="font-size: 11px; color: #64748b;">Recorded GPS data points per day across selected period</div>
+                  <strong style="font-size: 13.5px; color: #0f172a;">Daily Ping Mountain</strong>
+                  <div style="font-size: 11px; color: #64748b;">How chatty your gadgets were each day</div>
                 </div>
                 <span style="font-size: 11px; font-weight: 600; color: #0891b2; background: #ecfeff; border: 1px solid #cffafe; padding: 2px 8px; border-radius: 6px;">Asia/Dhaka (BDT)</span>
               </div>
@@ -1157,40 +1153,38 @@
               </div>
             </div>
 
-            <!-- Secondary 2-Column Charts: Movement Breakdown & Hourly Distribution -->
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px;">
               <div class="bi-light-card">
-                <strong style="font-size: 13.5px; color: #0f172a; display: block;">Movement State Distribution</strong>
-                <span style="font-size: 11px; color: #64748b; display: block; margin-bottom: 10px;">Proportion of Vehicle Transit, Walking, and Stationary states</span>
+                <strong style="font-size: 13.5px; color: #0f172a; display: block;">Vibe Breakdown</strong>
+                <span style="font-size: 11px; color: #64748b; display: block; margin-bottom: 10px;">Driving vs Walking vs Couch Potato</span>
                 <div style="height: 210px; position: relative;">
                   <canvas id="bi-movement-chart"></canvas>
                 </div>
               </div>
 
               <div class="bi-light-card">
-                <strong style="font-size: 13.5px; color: #0f172a; display: block;">24-Hour Activity Distribution</strong>
-                <span style="font-size: 11px; color: #64748b; display: block; margin-bottom: 10px;">Hourly telemetry ping frequency (00:00 – 23:00)</span>
+                <strong style="font-size: 13.5px; color: #0f172a; display: block;">24-Hour Zoomies Chart</strong>
+                <span style="font-size: 11px; color: #64748b; display: block; margin-bottom: 10px;">Busiest hours of the day (00:00 – 23:00)</span>
                 <div style="height: 210px; position: relative;">
                   <canvas id="bi-hourly-chart"></canvas>
                 </div>
               </div>
             </div>
 
-            <!-- Executive Summary Tables -->
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px;">
               <div class="bi-light-card" style="padding: 0; overflow: hidden;">
                 <div style="padding: 12px 16px; border-bottom: 1px solid #e2e8f0; background: #f1f5f9;">
-                  <strong style="font-size: 13px; color: #0f172a;">Device Performance Summary</strong>
+                  <strong style="font-size: 13px; color: #0f172a;">Gadget Leaderboard</strong>
                 </div>
                 <div style="overflow-x: auto;">
                   <table style="width: 100%; border-collapse: collapse; font-size: 12px; text-align: left;">
                     <thead>
                       <tr style="background: #f8fafc; color: #475569; border-bottom: 1px solid #e2e8f0;">
-                        <th style="padding: 9px 12px;">Device</th>
-                        <th style="padding: 9px 12px;">Records</th>
+                        <th style="padding: 9px 12px;">Gadget</th>
+                        <th style="padding: 9px 12px;">Pings</th>
                         <th style="padding: 9px 12px;">Distance</th>
-                        <th style="padding: 9px 12px;">Max Speed</th>
-                        <th style="padding: 9px 12px;">Battery</th>
+                        <th style="padding: 9px 12px;">Top Pace</th>
+                        <th style="padding: 9px 12px;">Juice</th>
                       </tr>
                     </thead>
                     <tbody id="bi-device-summary-body" style="color: #1e293b;"></tbody>
@@ -1200,15 +1194,15 @@
 
               <div class="bi-light-card" style="padding: 0; overflow: hidden;">
                 <div style="padding: 12px 16px; border-bottom: 1px solid #e2e8f0; background: #f1f5f9;">
-                  <strong style="font-size: 13px; color: #0f172a;">Configured Geofence Zones</strong>
+                  <strong style="font-size: 13px; color: #0f172a;">Invisible Fences Summary</strong>
                 </div>
                 <div style="overflow-x: auto;">
                   <table style="width: 100%; border-collapse: collapse; font-size: 12px; text-align: left;">
                     <thead>
                       <tr style="background: #f8fafc; color: #475569; border-bottom: 1px solid #e2e8f0;">
-                        <th style="padding: 9px 12px;">Zone Name</th>
-                        <th style="padding: 9px 12px;">Radius</th>
-                        <th style="padding: 9px 12px;">Coordinates</th>
+                        <th style="padding: 9px 12px;">Spot Name</th>
+                        <th style="padding: 9px 12px;">Size</th>
+                        <th style="padding: 9px 12px;">Pin</th>
                         <th style="padding: 9px 12px;">Alerts</th>
                       </tr>
                     </thead>
@@ -1217,23 +1211,22 @@
                 </div>
               </div>
             </div>
-
           </div>
         </section>
 
         <!-- 8. SYNC MONITOR TAB -->
         <section id="tab-sync" class="tab-panel hidden">
           <div class="card" style="display: flex; flex-direction: column; gap: 12px;">
-            <strong style="font-size: 14px;">Device Sync Monitor</strong>
+            <strong style="font-size: 14px;">Gadget Pulse Check</strong>
             <div class="table-container">
               <table class="data-table">
                 <thead>
                   <tr>
-                    <th>Device</th>
-                    <th>Status</th>
-                    <th>Last Sync</th>
-                    <th>Records Loaded</th>
-                    <th>Battery</th>
+                    <th>Gadget</th>
+                    <th>Pulse</th>
+                    <th>Last Heard From</th>
+                    <th>Breadcrumbs</th>
+                    <th>Juice</th>
                   </tr>
                 </thead>
                 <tbody id="sync-monitor-body"></tbody>
@@ -1245,8 +1238,8 @@
         <!-- 9. NOTIFICATIONS TAB -->
         <section id="tab-notifications" class="tab-panel hidden">
           <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
-            <strong style="font-size: 14px;">Notifications & Geofence Alerts</strong>
-            <button type="button" id="notif-mark-read-btn" class="btn">Mark All as Read</button>
+            <strong style="font-size: 14px;">Drama & Fence Alerts</strong>
+            <button type="button" id="notif-mark-read-btn" class="btn">Silence All</button>
           </div>
           <div id="alerts-feed-list" style="display: flex; flex-direction: column; gap: 10px;"></div>
         </section>
@@ -1254,17 +1247,17 @@
         <!-- 10. SETTINGS TAB -->
         <section id="tab-settings" class="tab-panel hidden">
           <div class="card" style="max-width: 540px;">
-            <strong style="font-size: 14px; display: block; margin-bottom: 12px;">System Configuration</strong>
+            <strong style="font-size: 14px; display: block; margin-bottom: 12px;">Tweak the Matrix</strong>
             <form id="settings-form" style="display: flex; flex-direction: column; gap: 12px;">
               <div>
-                <label for="set-refresh-sec" style="display: block; font-size: 11px; color: #94a3b8; margin-bottom: 4px;">Auto-Refresh Interval (Seconds)</label>
+                <label for="set-refresh-sec" style="display: block; font-size: 11px; color: #94a3b8; margin-bottom: 4px;">Auto-Refresh Speed (Seconds)</label>
                 <input type="number" id="set-refresh-sec" min="10" max="300" value="30" class="input-ctrl" style="width: 100%;" />
               </div>
               <div>
-                <label for="set-offline-min" style="display: block; font-size: 11px; color: #94a3b8; margin-bottom: 4px;">Offline Threshold (Minutes)</label>
+                <label for="set-offline-min" style="display: block; font-size: 11px; color: #94a3b8; margin-bottom: 4px;">Nap Timer Threshold (Minutes)</label>
                 <input type="number" id="set-offline-min" min="2" max="120" value="10" class="input-ctrl" style="width: 100%;" />
               </div>
-              <button type="submit" class="btn btn-primary" style="align-self: flex-start;">Save Settings</button>
+              <button type="submit" class="btn btn-primary" style="align-self: flex-start;">Lock Settings</button>
             </form>
           </div>
         </section>
@@ -1274,29 +1267,29 @@
           <div class="card" style="max-width: 540px; display: flex; flex-direction: column; gap: 14px;">
             <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
               <div>
-                <strong style="font-size: 14px;">Admin Profile</strong>
+                <strong style="font-size: 14px;">Boss Profile</strong>
                 <div id="profile-email-display" class="font-mono" style="font-size: 12px; color: #22d3ee;">--</div>
               </div>
-              <button type="button" id="logout-btn" class="btn btn-danger">Sign Out</button>
+              <button type="button" id="logout-btn" class="btn btn-danger">Escape (Sign Out)</button>
             </div>
             <form id="profile-form" style="display: flex; flex-direction: column; gap: 12px;">
               <div>
-                <label for="prof-display-name" style="display: block; font-size: 11px; color: #94a3b8; margin-bottom: 4px;">Display Name</label>
+                <label for="prof-display-name" style="display: block; font-size: 11px; color: #94a3b8; margin-bottom: 4px;">Code Name</label>
                 <input type="text" id="prof-display-name" value="Razin Howlader" class="input-ctrl" style="width: 100%;" />
               </div>
-              <button type="submit" class="btn btn-primary" style="align-self: flex-start;">Update Profile</button>
+              <button type="submit" class="btn btn-primary" style="align-self: flex-start;">Save Code Name</button>
             </form>
           </div>
         </section>
 
       </main>
-    </div>
 
-    <!-- FOOTER -->
-    <footer class="footerbar">
-      <span>ORBIT Intelligence CRM</span>
-      <span>Powered by Supabase</span>
-    </footer>
+      <!-- FOOTER -->
+      <footer class="footerbar">
+        <span>ORBIT Radar HQ</span>
+        <span>Running on Coffee & Supabase</span>
+      </footer>
+    </div>
   </div>
 
   <!-- SCRIPTS -->
@@ -1305,31 +1298,31 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <script src="app.js"></script>
   <script>
-(function () {
-  const menuBtn = document.getElementById("mobile-menu-btn");
-  const sidebar = document.getElementById("app-sidebar");
-  if (!menuBtn || !sidebar) return;
+  (function () {
+    const menuBtn = document.getElementById("mobile-menu-btn");
+    const sidebar = document.getElementById("app-sidebar");
+    if (!menuBtn || !sidebar) return;
 
-  const backdrop = document.createElement("div");
-  backdrop.className = "drawer-backdrop hidden";
-  document.body.appendChild(backdrop);
+    const backdrop = document.createElement("div");
+    backdrop.className = "drawer-backdrop hidden";
+    document.body.appendChild(backdrop);
 
-  function syncDrawerBackdrop() {
-    const isOpen = sidebar.classList.contains("drawer-open");
-    backdrop.classList.toggle("hidden", !isOpen);
-  }
-
-  menuBtn.addEventListener("click", () => setTimeout(syncDrawerBackdrop, 10));
-  backdrop.addEventListener("click", () => {
-    sidebar.classList.remove("drawer-open");
-    syncDrawerBackdrop();
-  });
-  sidebar.addEventListener("click", (e) => {
-    if (e.target.closest(".nav-btn")) {
-      setTimeout(syncDrawerBackdrop, 10);
+    function syncDrawerBackdrop() {
+      const isOpen = sidebar.classList.contains("drawer-open");
+      backdrop.classList.toggle("hidden", !isOpen);
     }
-  });
-})();
-</script>
+
+    menuBtn.addEventListener("click", () => setTimeout(syncDrawerBackdrop, 10));
+    backdrop.addEventListener("click", () => {
+      sidebar.classList.remove("drawer-open");
+      syncDrawerBackdrop();
+    });
+    sidebar.addEventListener("click", (e) => {
+      if (e.target.closest(".nav-btn")) {
+        setTimeout(syncDrawerBackdrop, 10);
+      }
+    });
+  })();
+  </script>
 </body>
 </html>

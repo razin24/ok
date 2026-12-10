@@ -697,3 +697,111 @@ html, body {
     height: 330px;
   }
 }
+/* =========================================================================
+   LAPTOP FIRST-SCREEN FULL FIT (605px VIEWPORT HEIGHT OPTIMIZATION)
+   ========================================================================= */
+:root {
+  --topbar-h: 44px !important;
+}
+
+.topbar {
+  height: 44px !important;
+  min-height: 44px !important;
+  padding: 4px 16px !important;
+}
+
+.topbar .input-ctrl,
+.topbar .select-ctrl,
+.topbar .btn {
+  height: 28px !important;
+  padding: 3px 10px !important;
+  font-size: 11.5px !important;
+}
+
+.workspace-grid {
+  top: 44px !important;
+}
+
+.sidebar {
+  top: 44px !important;
+  padding: 10px !important;
+}
+
+.nav-btn {
+  padding: 7px 10px !important;
+  font-size: 12px !important;
+}
+
+.main-content {
+  padding: 8px 14px !important;
+  gap: 8px !important;
+}
+
+.tab-panel {
+  gap: 8px !important;
+}
+
+/* Compact 6 KPI Cards */
+.kpi-grid {
+  gap: 8px !important;
+}
+
+.kpi-card {
+  padding: 7px 11px !important;
+  border-radius: 9px !important;
+}
+
+.kpi-label {
+  font-size: 9.5px !important;
+}
+
+.kpi-value {
+  font-size: 15px !important;
+  margin-top: 2px !important;
+}
+
+/* Split Panel: Full Map + Compact Device Details & Remote Controls */
+.overview-split {
+  gap: 10px !important;
+  align-items: stretch !important;
+}
+
+.overview-split > .card {
+  padding: 10px 12px !important;
+  gap: 6px !important;
+}
+
+.overview-split .map-wrapper {
+  height: calc(100vh - 155px) !important;
+  min-height: 280px !important;
+  max-height: 520px !important;
+}
+
+/* Right Card Compactness so Force Ping & Delete stay visible */
+#detail-device-name {
+  font-size: 14px !important;
+  line-height: 1.2 !important;
+}
+
+#detail-device-id,
+#detail-coords,
+#detail-last-sync {
+  font-size: 10.5px !important;
+  line-height: 1.25 !important;
+}
+
+.overview-split > .card:last-child .btn,
+.overview-split > .card:last-child .select-ctrl {
+  padding: 4px 10px !important;
+  font-size: 11.5px !important;
+  min-height: 28px !important;
+}
+
+@media (max-width: 1023px) {
+  .workspace-grid {
+    top: auto !important;
+  }
+  .overview-split .map-wrapper {
+    height: 310px !important;
+  }
+}

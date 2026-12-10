@@ -1,7 +1,3 @@
-/* =========================================================================
-   ORBIT INTELLIGENCE CRM — COMPLETE PRODUCTION STYLESHEET (styles.css)
-   Fixed Topbar & Sidebar | Natural Content Scroll | Enterprise UI
-   ========================================================================= */
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap');
 
 :root {
@@ -19,9 +15,6 @@
   --accent-cyan: #22d3ee;
   --accent-teal: #0284c7;
   --accent-teal-hover: #0369a1;
-  --status-green: #10b981;
-  --status-amber: #f59e0b;
-  --status-red: #f43f5e;
   --topbar-h: 60px;
   --sidebar-w: 238px;
   --shadow-card: 0 4px 20px -2px rgba(0, 0, 0, 0.45), 0 0 1px 0 rgba(148, 163, 184, 0.15);
@@ -34,12 +27,10 @@
 html, body {
   margin: 0;
   padding: 0;
-  width: 100%;
-  min-height: 100vh;
-  overflow-x: hidden;
-  overflow-y: auto;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
   background-color: var(--bg-void);
-  background-image: radial-gradient(ellipse 80% 50% at 50% -15%, rgba(14, 165, 233, 0.09), transparent);
   color: var(--text-primary);
   font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   font-size: 13.5px;
@@ -81,16 +72,15 @@ html, body {
   box-shadow: 0 25px 60px -12px rgba(0, 0, 0, 0.8);
 }
 
-/* Dashboard Shell with Fixed Topbar & Fixed Sidebar */
 #dashboard-app {
-  width: 100%;
-  min-height: 100vh;
-  padding-top: var(--topbar-h);
-  display: flex;
-  flex-direction: column;
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
 }
 
-/* Fixed Top Navigation Bar */
+/* Fixed Top Navigation Bar (Never Scrolls) */
 .topbar {
   position: fixed;
   top: 0;
@@ -98,8 +88,7 @@ html, body {
   right: 0;
   z-index: 60;
   height: var(--topbar-h);
-  background: rgba(9, 15, 29, 0.95);
-  backdrop-filter: blur(14px);
+  background: var(--bg-surface);
   border-bottom: 1px solid var(--border-subtle);
   padding: 8px 20px;
   display: flex;
@@ -154,7 +143,7 @@ html, body {
   box-shadow: 0 0 8px #10b981;
 }
 
-/* Fixed Sidebar Navigation */
+/* Fixed Sidebar Navigation (Never Scrolls with Page) */
 .sidebar {
   position: fixed;
   top: var(--topbar-h);
@@ -222,14 +211,24 @@ html, body {
   border-radius: 999px;
 }
 
-/* Scrollable Main Workspace */
+/* Independent Scrollable Right-Hand Workspace */
 .workspace-grid {
-  flex: 1 0 auto;
-  padding-left: var(--sidebar-w);
-  width: 100%;
+  position: fixed;
+  top: var(--topbar-h);
+  left: var(--sidebar-w);
+  right: 0;
+  bottom: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  background-color: var(--bg-void);
+  background-image: radial-gradient(ellipse 80% 50% at 50% -15%, rgba(14, 165, 233, 0.09), transparent);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
 }
 
 .main-content {
+  flex: 1 0 auto;
   min-width: 0;
   padding: 20px;
   display: flex;
@@ -245,12 +244,12 @@ html, body {
   gap: 18px;
 }
 
-/* Footer Aligned with Workspace */
+/* Footer inside scrollable workspace */
 .footerbar {
-  margin-left: var(--sidebar-w);
+  margin-top: 20px;
   background: var(--bg-surface);
   border-top: 1px solid var(--border-subtle);
-  padding: 10px 20px;
+  padding: 12px 20px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -494,23 +493,18 @@ html, body {
   height: calc(100vh - 145px) !important;
 }
 
-/* Print Styles for Reports */
 @media print {
-  body * {
-    visibility: hidden;
+  html, body, #dashboard-app, .workspace-grid {
+    position: static !important;
+    height: auto !important;
+    overflow: visible !important;
+    left: 0 !important;
+    top: 0 !important;
   }
-  #tab-reports, #tab-reports * {
-    visibility: visible;
-  }
-  #tab-reports {
-    position: absolute;
-    left: 0;
-    top: 0;
-    width: 100%;
-  }
+  .topbar, .sidebar, .footerbar { display: none !important; }
+  #tab-reports, #tab-reports * { visibility: visible; }
 }
 
-/* Responsive Breakpoints */
 @media (max-width: 1280px) {
   .kpi-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -519,10 +513,7 @@ html, body {
 
 @media (max-width: 1023px) {
   .workspace-grid {
-    padding-left: 0;
-  }
-  .footerbar {
-    margin-left: 0;
+    left: 0;
   }
   .sidebar {
     width: 240px;

@@ -38,6 +38,7 @@ const state = {
 
 // Map, Chart & Timer References
 const refs = {
+  overviewPulseChart: null,
   liveMap: null,
   fullMap: null,
   routeMap: null,
@@ -85,6 +86,13 @@ document.addEventListener("DOMContentLoaded", async () => {
 });
 
 function bindStaticEventListeners() {
+  document.getElementById("btn-copy-coords")?.addEventListener("click", () => {
+    const latest = getActiveDeviceRecords()[0];
+    if (!latest) return;
+    const text = `${Number(latest.latitude).toFixed(5)}, ${Number(latest.longitude).toFixed(5)}`;
+    navigator.clipboard?.writeText(text);
+    showToast(`Copied coordinates: ${text}`);
+  });
   document.getElementById("login-form")?.addEventListener("submit", handleAdminLogin);
 
   const menuBtn = document.getElementById("mobile-menu-btn");
@@ -664,6 +672,91 @@ async function renderOverview() {
     if (refs.liveRouteLine) refs.liveMap.removeLayer(refs.liveRouteLine);
     if (snapped.length >= 2) {
       refs.liveRouteLine = L.polyline(snapped, { color: "#22d3ee", weight: 4, opacity: 0.85 }).addTo(refs.liveMap);
+      // Fix Leaflet tile rendering after login transition
+  if (refs.liveMap) {
+    setTimeout(() => {
+      refs.liveMap.invalidateSize({ animate: false });
+      refs.liveMap.setView([Number(latest.latitude), Number(latest.longitude)], 15);
+    }, 180);
+  }
+
+  // Update Battery Bar
+  const batBar = document.getElementById("stat-battery-bar");
+  if (batBar && typeof latest.battery_percent === "number") {
+    const pct = Math.min(100, Math.max(0, latest.battery_percent));
+    batBar.style.width = `${pct}%`;
+    batBar.style.background = pct > 40 ? "#10b981" : pct > 20 ? "#f59e0b" : "#f43f5e";
+  }
+
+  // Witty Dynamic Field Briefing (No Emojis)
+  const wittyEl = document.getElementById("overview-witty-status");
+  if (wittyEl) {
+    const devLabel = latest.device_name || latest.device_id;
+    const spdNum = Number(latest.speed_kmh || 0);
+    const mv = (latest.movement_type || "STILL").toUpperCase();
+    let msg = "";
+    if (!isOnline) {
+      msg = `${devLabel} is currently offline (${formatTimeAgo(ts)}). Either taking a secret nap or dodging satellite coverage.`;
+    } else if (mv === "IN_VEHICLE" || spdNum > 15) {
+      msg = `${devLabel} is cruising at ${spdNum.toFixed(1)} km/h. Road trip mode activated—satellites are struggling to keep up.`;
+    } else if (mv === "WALKING" || spdNum >= 1.2) {
+      msg = `${devLabel} is on foot at ${spdNum.toFixed(1)} km/h. Burning calories while ORBIT logs every step.`;
+    } else {
+      msg = `${devLabel} is stationary (0.0 km/h) with ±${Math.round(latest.accuracy_meters || 10)}m precision. Cha-biscuit break or deep work in progress.`;
+    }
+    wittyEl.textContent = msg;
+  }
+
+  // Recent Telemetry Stream (Latest 5 Pings)
+  const feedEl = document.getElementById("overview-recent-feed");
+  if (feedEl) {
+    feedEl.innerHTML = activeRecs
+      .slice(0, 5)
+      .map((r) => {
+        const rTs = Number(r.recorded_at) || new Date(r.created_at).getTime();
+        return `
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:7px 10px;border-radius:8px;background:rgba(6,11,22,0.7);border:1px solid var(--border-subtle);font-size:11.5px;">
+            <div>
+              <span class="font-mono" style="color:#22d3ee;font-weight:600;">${Number(r.latitude).toFixed(5)}, ${Number(r.longitude).toFixed(5)}</span>
+              <span style="color:#64748b;margin-left:6px;">(${esc(r.movement_type || "STILL")})</span>
+            </div>
+            <div class="font-mono" style="color:#94a3b8;">${Number(r.speed_kmh || 0).toFixed(1)} km/h • ${formatTimeAgo(rTs)}</div>
+          </div>`;
+      })
+      .join("");
+  }
+
+  // 24-Hour Signal Pulse Mini Chart
+  const pulseCanvas = document.getElementById("overview-pulse-chart");
+  if (pulseCanvas && window.Chart) {
+    if (refs.overviewPulseChart) refs.overviewPulseChart.destroy();
+    const buckets = new Array(24).fill(0);
+    const dayAgo = Date.now() - 86400000;
+    activeRecs.forEach((r) => {
+      const rTs = Number(r.recorded_at) || new Date(r.created_at).getTime();
+      if (rTs >= dayAgo) {
+        const h = parseInt(new Date(rTs).toLocaleTimeString("en-GB", { timeZone: "Asia/Dhaka", hour: "2-digit", hour12: false }), 10);
+        if (!isNaN(h) && h >= 0 && h < 24) buckets[h]++;
+      }
+    });
+
+    refs.overviewPulseChart = new Chart(pulseCanvas, {
+      type: "bar",
+      data: {
+        labels: buckets.map((_, i) => `${i}h`),
+        datasets: [{ data: buckets, backgroundColor: "rgba(34, 211, 238, 0.55)", borderRadius: 3 }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { grid: { display: false }, ticks: { color: "#64748b", font: { size: 9 } } },
+          y: { beginAtZero: true, grid: { color: "rgba(148,163,184,0.08)" }, ticks: { color: "#64748b", font: { size: 9 } } }
+        }
+      }
+    });
+  }
     }
   }
 }

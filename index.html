@@ -882,5 +882,79 @@
 })();
 
 </script>
+  <script>
+(function () {
+  if (!window.L || !window.L.Polyline) return;
+
+  const origSetLatLngs = L.Polyline.prototype.setLatLngs;
+  const origInitialize = L.Polyline.prototype.initialize;
+
+  async function snapPolylineToOSMRoads(polyline, rawLatLngs) {
+    if (!Array.isArray(rawLatLngs) || rawLatLngs.length < 2) return;
+
+    // পয়েন্টগুলো ল্যাটিটিউড-লঙ্গিটিউড ফরম্যাটে সাজানো
+    const points = rawLatLngs
+      .map((pt) => {
+        if (Array.isArray(pt)) return { lat: Number(pt[0]), lng: Number(pt[1]) };
+        if (pt && typeof pt.lat === "number") return { lat: pt.lat, lng: pt.lng };
+        return null;
+      })
+      .filter((p) => p && !isNaN(p.lat) && !isNaN(p.lng));
+
+    if (points.length < 2) return;
+
+    // খুব কাছাকাছি ডুপ্লিকেট পয়েন্ট বাদ দেওয়া (৫ মিটারের কম দূরত্ব হলে)
+    const filtered = [points[0]];
+    for (let i = 1; i < points.length; i++) {
+      const prev = filtered[filtered.length - 1];
+      const dLat = Math.abs(points[i].lat - prev.lat);
+      const dLng = Math.abs(points[i].lng - prev.lng);
+      if (dLat > 0.00005 || dLng > 0.00005) {
+        filtered.push(points[i]);
+      }
+    }
+
+    if (filtered.length < 2) return;
+
+    // OSRM ফ্রি সার্ভারে সর্বোচ্চ ৮০টি পয়েন্ট পাঠানো যাতে URL বড় হয়ে এরর না দেয়
+    const step = Math.ceil(filtered.length / 80);
+    const sampled = filtered.filter((_, idx) => idx % step === 0 || idx === filtered.length - 1);
+
+    const coordString = sampled.map((p) => `${p.lng.toFixed(6)},${p.lat.toFixed(6)}`).join(";");
+    const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${coordString}?overview=full&geometries=geojson`;
+
+    try {
+      const res = await fetch(osrmUrl);
+      if (!res.ok) return;
+      const data = await res.json();
+
+      if (data.code === "Ok" && data.routes && data.routes[0] && data.routes[0].geometry) {
+        const snappedCoords = data.routes[0].geometry.coordinates.map((c) => [c[1], c[0]]);
+        polyline._isSnapping = true;
+        origSetLatLngs.call(polyline, snappedCoords);
+        polyline._isSnapping = false;
+      }
+    } catch (e) {
+      // ইন্টারনেট বা OSRM সাময়িকভাবে ব্যস্ত থাকলে আগের সোজা লাইনই থাকবে
+    }
+  }
+
+  L.Polyline.prototype.initialize = function (latlngs, options) {
+    origInitialize.call(this, latlngs, options);
+    // কেবল রুট পলিলাইনের ক্ষেত্রে কাজ করবে (পলিগন বা সার্কেল বাদে)
+    if (!(this instanceof L.Polygon) && Array.isArray(latlngs) && latlngs.length >= 2) {
+      snapPolylineToOSMRoads(this, latlngs);
+    }
+  };
+
+  L.Polyline.prototype.setLatLngs = function (latlngs) {
+    const result = origSetLatLngs.call(this, latlngs);
+    if (!this._isSnapping && !(this instanceof L.Polygon) && Array.isArray(latlngs) && latlngs.length >= 2) {
+      snapPolylineToOSMRoads(this, latlngs);
+    }
+    return result;
+  };
+})();
+</script>
 </body>
 </html>
